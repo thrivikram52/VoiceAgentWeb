@@ -6,6 +6,28 @@ from collections.abc import AsyncGenerator, Generator
 
 import httpx
 
+# Everything a sentence passes through on its way to the speaker goes through
+# speakable(). Qwen3 emits emoji and occasional markdown; the TTS either mangles
+# them or reads them aloud. Guarding here covers every caller, now and later.
+_THINKING_RE = re.compile(r"<think>.*?</think>|</?think>", re.S)
+_EMOJI_RE = re.compile(
+    "[\U0001f000-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff⬀-⯿️‍]"
+)
+_MARKDOWN_RE = re.compile(r"[*_`#>|~\[\]()]")
+
+
+def strip_thinking(text: str) -> str:
+    """Remove <think> blocks, including one left unclosed by a token limit."""
+    return _THINKING_RE.sub(" ", text)
+
+
+def speakable(text: str) -> str:
+    """Reduce model output to something safe to hand a text-to-speech engine."""
+    text = strip_thinking(text)
+    text = _EMOJI_RE.sub("", text)
+    text = _MARKDOWN_RE.sub("", text)
+    return re.sub(r"\s+", " ", text).strip()
+
 
 class LLMClient:
     """Manages conversation with an LLM via Ollama.
@@ -88,11 +110,30 @@ class LLMClient:
                     buffer += token
                     sentences, buffer = self._extract_sentences(buffer)
                     for sentence in sentences:
-                        yield sentence
+                        if spoken := speakable(sentence):
+                            yield spoken
 
         # Yield remaining buffer
-        if buffer.strip():
-            yield buffer.strip()
+        if spoken := speakable(buffer):
+            yield spoken
+
+    async def complete(self, prompt: str) -> str:
+        """One-shot completion with no history and no system prompt (used by memory)."""
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(
+                f"{self.base_url}/api/chat",
+                json={
+                    "model": self.model,
+                    "stream": False,
+                    "messages": [{"role": "user", "content": prompt}],
+                },
+            )
+            resp.raise_for_status()
+            return strip_thinking(resp.json()["message"]["content"]).strip()
+
+    @property
+    def history(self) -> list[dict[str, str]]:
+        return list(self._history)
 
     def save_assistant_response(self, text: str) -> None:
         """Save the assistant's response to history.

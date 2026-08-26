@@ -9,6 +9,7 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
+from server import memory
 from server.config import Config
 from server.llm import LLMClient
 from server.stt import SpeechToText
@@ -61,11 +62,26 @@ class SessionManager:
         self._post_interrupt_cooldown = 0.0
         self._last_speak_end = 0.0  # when bot last stopped speaking
 
+        # Carry what we learned about him into this session's system prompt.
+        facts = memory.load_facts(config.memory_path)
+        if facts:
+            self.llm.system_prompt += memory.facts_prompt(facts)
+            logger.info(f"loaded {len(facts)} remembered facts")
+
+    async def finish(self) -> None:
+        """Called when the connection closes: distil this session into memory.json."""
+        facts = await memory.remember(self.llm, self.config.memory_path, self.llm.history)
+        logger.info(f"session ended, {len(facts)} facts remembered")
+
     async def _send_state(self, state: SessionState) -> None:
         self.state = state
         await self.ws.send_json({"type": "state", "state": state.value})
 
     async def _send_transcript(self, role: str, text: str, final: bool = True) -> None:
+        # Every finalised line of the conversation, both sides, lands on disk here.
+        # Interim (final=False) updates are partial re-sends of the same reply.
+        if final:
+            memory.log_turn(self.config.transcripts_dir, role, text)
         await self.ws.send_json({
             "type": "transcript", "role": role, "text": text, "final": final,
         })
