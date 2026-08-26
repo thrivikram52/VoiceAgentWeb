@@ -43,6 +43,7 @@ def _build_tts(engine: str) -> TextToSpeech:
         qwen3_model_name=config.qwen3_model_name,
         qwen3_voice_instruct=config.qwen3_voice_instruct,
         qwen3_language=config.qwen3_language,
+        speed=config.tts_speed,
     )
 
 

@@ -81,6 +81,9 @@ class Config:
         "high pitched and playful, like a cartoon firefly."
     )
     qwen3_language: str = "English"
+    # Playback pace. 1.0 = as synthesised. 0.92 chosen by ear — slow enough for a
+    # 7-year-old to follow, fast enough to stay artifact-free. Pitch is preserved.
+    tts_speed: float = 0.92
 
     # Server
     host: str = "0.0.0.0"

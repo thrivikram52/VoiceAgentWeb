@@ -2,6 +2,7 @@
 
 import io
 import logging
+import subprocess
 import wave
 from collections.abc import Generator
 from pathlib import Path
@@ -32,8 +33,11 @@ class TextToSpeech:
         qwen3_model_name: str = _DEFAULT_QWEN3_MODEL,
         qwen3_voice_instruct: str = "a cute young child's voice, bright and cheerful",
         qwen3_language: str = "English",
+        # Playback pace, all engines. 1.0 = as synthesised, <1 = slower.
+        speed: float = 1.0,
     ):
         self._engine = engine
+        self._speed = speed
 
         if engine == "xtts":
             self._init_xtts(xtts_model_name, xtts_voice_sample, xtts_language)
@@ -93,10 +97,35 @@ class TextToSpeech:
             return None
 
         if self._engine == "xtts":
-            return self._synthesize_xtts(text)
-        if self._engine == "qwen3":
-            return self._synthesize_qwen3(text)
-        return self._synthesize_piper(text)
+            audio, sr = self._synthesize_xtts(text)
+        elif self._engine == "qwen3":
+            audio, sr = self._synthesize_qwen3(text)
+        else:
+            audio, sr = self._synthesize_piper(text)
+        return self._retime(audio), sr
+
+    def _retime(self, audio: np.ndarray) -> np.ndarray:
+        """Slow the delivery without moving the pitch.
+
+        The voice description is a weak pace control — going from "talks fast" to
+        "speaks slowly with pauses" only bought 3.5%. This is the real knob.
+        ffmpeg's atempo is a phase vocoder, so Jugnu keeps his 7-year-old pitch.
+        Round-trips raw PCM through a pipe; no temp files.
+        """
+        if self._speed >= 0.999 or audio.size == 0:
+            return audio
+        try:
+            out = subprocess.run(
+                ["ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(self.sample_rate),
+                 "-ac", "1", "-i", "pipe:0", "-filter:a", f"atempo={self._speed}",
+                 "-f", "s16le", "pipe:1"],
+                input=audio.tobytes(), capture_output=True, check=True,
+            ).stdout
+            return np.frombuffer(out, dtype=np.int16)
+        except Exception as e:
+            # Never lose a reply over pacing — ship it at normal speed instead.
+            logger.error(f"atempo failed, using unmodified audio: {e}")
+            return audio
 
     def _synthesize_xtts(self, text: str) -> tuple[np.ndarray, int]:
         # XTTS returns a list of floats in [-1, 1]
@@ -157,4 +186,4 @@ class TextToSpeech:
         ):
             float_array = np.array(result.audio, dtype=np.float32)
             audio = np.clip(float_array * 32767, -32768, 32767).astype(np.int16)
-            yield audio, self.sample_rate
+            yield self._retime(audio), self.sample_rate
