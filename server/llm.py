@@ -97,7 +97,15 @@ class LLMClient:
             async with client.stream(
                 "POST",
                 f"{self.base_url}/api/chat",
-                json={"model": self.model, "messages": messages, "stream": True},
+                # think=false is load-bearing: on a hybrid-thinking model, reasoning
+                # costs ~20x the latency (measured 6.13s vs 0.31s). Harmless on
+                # models that don't think.
+                json={
+                    "model": self.model,
+                    "messages": messages,
+                    "stream": True,
+                    "think": False,
+                },
             ) as resp:
                 async for line in resp.aiter_lines():
                     if not line:

@@ -1,5 +1,6 @@
 """Configuration for VoiceAgentWeb."""
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,10 +13,14 @@ class Config:
     whisper_model: str = "large-v3-turbo"
 
     # LLM
-    # qwen3:4b over llama3.2:3b — measured on the same Jugnu prompt, 0.84s vs 0.43s,
-    # but llama garbled "why is the sky blue" and asked fewer follow-up questions.
-    # The 0.4s costs little next to ~1.9s of Qwen3 TTS; accuracy matters more here.
-    ollama_model: str = "qwen3:4b"
+    # Measured on this Mac with the Jugnu prompt (override with OLLAMA_MODEL=...):
+    #   llama3.2:3b            0.43s  fast, but garbled "why is the sky blue"
+    #   qwen3:4b               5.61s  hybrid-thinking; even think=false leaks
+    #                                 reasoning into the reply. Unusable here.
+    #   Qwen3-4B-Instruct-2507 0.84s  best quality+accuracy, but MLX-only —
+    #                                 no Ollama tag exists, would need an MLX
+    #                                 backend in llm.py. Worth revisiting.
+    ollama_model: str = os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
     ollama_base_url: str = "http://localhost:11434"
     max_conversation_turns: int = 10
     system_prompt: str = (
@@ -66,11 +71,14 @@ class Config:
     xtts_voice_sample: str = str(Path.home() / "Models" / "voice_sample.wav")
     xtts_language: str = "en"
     qwen3_model_name: str = "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit"
-    # "Jugnu" — picked by ear from 21 candidate voice designs (see VoiceAgentIphone/voicelab).
+    # "Jugnu" — picked by ear from 21 candidate voice designs, then re-paced: the
+    # original said "Talks fast" and did exactly that, too fast for a 7-year-old.
+    # (see VoiceAgentIphone/voicelab, variant jugnu_pace2)
     qwen3_voice_instruct: str = (
-        "A bubbly, excitable 7-year-old boy bursting with energy. Talks fast, "
-        "voice jumps up when he gets excited, giggles between sentences. Very high "
-        "pitched and playful, like a cartoon firefly who cannot sit still."
+        "A bubbly, excitable 7-year-old boy bursting with energy. Speaks slowly and "
+        "clearly with little pauses between phrases, so a small child can follow every "
+        "word. Voice jumps up when he gets excited, giggles between sentences. Very "
+        "high pitched and playful, like a cartoon firefly."
     )
     qwen3_language: str = "English"
 
