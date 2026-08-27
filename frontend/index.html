@@ -2,14 +2,29 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Voice Agent</title>
+    <!-- viewport-fit=cover + user-scalable=no: full-screen on a notched iPhone,
+         and a 7-year-old cannot pinch-zoom the UI into a mess by accident. -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Jugnu</title>
+
+    <!-- Add to Home Screen. iOS still reads the apple-* meta tags rather than
+         the manifest for standalone mode, so both are present on purpose. -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Jugnu">
+    <meta name="theme-color" content="#0e122b">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>Voice Agent</h1>
+            <h1>Jugnu</h1>
             <span id="status" class="status offline">Offline</span>
         </header>
 
