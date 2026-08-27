@@ -3,10 +3,12 @@
 import asyncio
 import json
 import logging
+import secrets
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.requests import HTTPConnection
 
 from server.config import Config
 from server.llm import LLMClient
@@ -20,6 +22,56 @@ logger = logging.getLogger(__name__)
 
 config = Config()
 app = FastAPI(title="VoiceAgentWeb")
+
+_COOKIE = "va_token"
+
+
+class TokenGate:
+    """Gate pages, assets AND the WebSocket on one shared secret.
+
+    Deliberately raw ASGI, not @app.middleware("http"): that decorator only ever
+    sees scope["type"] == "http", so the /ws upgrade sails straight past it. The
+    WebSocket is the route that matters here — it is the one that can write to
+    memory.json, which feeds Jugnu's system prompt. Verified by test.
+
+    Arrive once with ?k=<token> and it is stored in a cookie, so the home-screen
+    icon keeps working, the WebSocket upgrade carries it automatically, and the
+    secret stops appearing in the URL bar. Empty token disables the gate.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        token = config.access_token
+        if not token or scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+
+        conn = HTTPConnection(scope)
+        supplied = conn.query_params.get("k") or conn.cookies.get(_COOKIE, "")
+        if not secrets.compare_digest(supplied, token):
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+            else:
+                await PlainTextResponse("Not found", status_code=404)(scope, receive, send)
+            return
+
+        if scope["type"] != "http" or not conn.query_params.get("k"):
+            return await self.app(scope, receive, send)
+
+        # Token came in on the URL — mint the cookie so it only has to happen once.
+        async def send_with_cookie(message):
+            if message["type"] == "http.response.start":
+                cookie = (
+                    f"{_COOKIE}={token}; Max-Age={60 * 60 * 24 * 365}; "
+                    "Path=/; HttpOnly; SameSite=Lax"
+                )
+                message.setdefault("headers", []).append(
+                    (b"set-cookie", cookie.encode())
+                )
+            await send(message)
+
+        await self.app(scope, receive, send_with_cookie)
 
 # Shared model instances
 vad: VoiceActivityDetector | None = None
@@ -185,3 +237,5 @@ if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(app, host=config.host, port=config.port)
+
+app.add_middleware(TokenGate)

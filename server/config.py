@@ -88,3 +88,8 @@ class Config:
     # Server
     host: str = "0.0.0.0"
     port: int = 8080
+    # Shared secret. Empty = wide open (fine on localhost/Tailscale, NOT on a
+    # public URL: memory.json feeds Jugnu's system prompt, so an unauthenticated
+    # stranger can shape what he says to a child tomorrow.)
+    #   ACCESS_TOKEN=$(openssl rand -hex 16) .venv/bin/python -m server.main
+    access_token: str = os.environ.get("ACCESS_TOKEN", "")
