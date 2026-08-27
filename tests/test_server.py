@@ -12,7 +12,7 @@ class TestServerSmoke:
         client = TestClient(app)
         resp = client.get("/")
         assert resp.status_code == 200
-        assert "Voice Agent" in resp.text
+        assert "Jugnu" in resp.text
 
     def test_websocket_connects(self):
         """Verify WebSocket endpoint accepts connections."""
