@@ -233,9 +233,15 @@ async def websocket_endpoint(ws: WebSocket):
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
 
 
+# MUST be after the StaticFiles mount (so it wraps every route) and MUST be
+# before the __main__ block below — uvicorn.run() blocks forever, so anything
+# after it never executes when started as `python -m server.main`. Importing
+# the module skips __main__, so unit tests cannot catch this; only a request
+# against the running server can.
+app.add_middleware(TokenGate)
+
+
 if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(app, host=config.host, port=config.port)
-
-app.add_middleware(TokenGate)
