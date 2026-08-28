@@ -23,14 +23,25 @@ body {
     display: flex;
     flex-direction: column;
     /* Installed to the home screen we declare black-translucent + viewport-fit=cover,
-       so the page renders UNDERNEATH the clock and battery. Without these insets the
-       header sits on top of them. calc() keeps the normal padding in browsers where
-       the inset is 0. */
+       so the page renders UNDERNEATH the clock and battery.
+       The `, 0px` fallback is load-bearing: without it, a browser that does not
+       know env() makes the whole calc() invalid and drops the padding entirely —
+       which is worse than no fix at all. */
     padding:
-        calc(1rem + env(safe-area-inset-top))
-        calc(1rem + env(safe-area-inset-right))
-        calc(1rem + env(safe-area-inset-bottom))
-        calc(1rem + env(safe-area-inset-left));
+        calc(1rem + env(safe-area-inset-top, 0px))
+        calc(1rem + env(safe-area-inset-right, 0px))
+        calc(1rem + env(safe-area-inset-bottom, 0px))
+        calc(1rem + env(safe-area-inset-left, 0px));
+}
+
+/* Belt to the braces above. In the installed app the status bar is always there
+   and is 44-59px tall, so guarantee that much clearance whatever env() reports.
+   max() means the inset still wins on devices with a taller notch. */
+@media (display-mode: standalone) {
+    .container {
+        padding-top: calc(0.5rem + max(env(safe-area-inset-top, 0px), 48px));
+        padding-bottom: calc(0.5rem + max(env(safe-area-inset-bottom, 0px), 16px));
+    }
 }
 
 header {

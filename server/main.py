@@ -26,6 +26,36 @@ app = FastAPI(title="VoiceAgentWeb")
 _COOKIE = "va_token"
 
 
+class NoCache:
+    """Tell the browser never to reuse a cached page or asset.
+
+    An installed iOS home-screen app caches CSS and JS aggressively and will keep
+    showing an old build long after the server changed — which looks exactly like
+    "the fix didn't work". We iterate on this constantly and it is one small app on
+    a LAN, so correctness beats caching every time.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def add_headers(message):
+            if message["type"] == "http.response.start":
+                headers = message.setdefault("headers", [])
+                # Drop any caching headers StaticFiles set, then forbid caching.
+                headers[:] = [
+                    (k, v) for (k, v) in headers
+                    if k.lower() not in (b"cache-control", b"etag", b"last-modified")
+                ]
+                headers.append((b"cache-control", b"no-store, must-revalidate"))
+            await send(message)
+
+        await self.app(scope, receive, add_headers)
+
+
 class TokenGate:
     """Gate pages, assets AND the WebSocket on one shared secret.
 
@@ -293,7 +323,8 @@ app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
 # after it never executes when started as `python -m server.main`. Importing
 # the module skips __main__, so unit tests cannot catch this; only a request
 # against the running server can.
-app.add_middleware(TokenGate)
+app.add_middleware(NoCache)      # innermost: strips StaticFiles' cache headers
+app.add_middleware(TokenGate)    # outermost: nothing gets served unauthenticated
 
 
 if __name__ == "__main__":
