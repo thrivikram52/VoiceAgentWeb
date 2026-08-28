@@ -1,6 +1,6 @@
 """End-to-end smoke test against a RUNNING server: speak a sentence, get audio back.
 
-    say -o /tmp/q.aiff "Hi Jugnu, what did you do today?"
+    say -o /tmp/q.aiff "Hi ChuChu, what did you do today?"
     ffmpeg -y -i /tmp/q.aiff -ar 16000 -ac 1 /tmp/q.wav
     .venv/bin/python tools/smoke_talk.py /tmp/q.wav
 

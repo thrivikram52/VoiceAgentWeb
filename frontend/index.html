@@ -6,7 +6,7 @@
          and a 7-year-old cannot pinch-zoom the UI into a mess by accident. -->
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Jugnu</title>
+    <title>ChuChu</title>
 
     <!-- Add to Home Screen. iOS still reads the apple-* meta tags rather than
          the manifest for standalone mode, so both are present on purpose. -->
@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Jugnu">
+    <meta name="apple-mobile-web-app-title" content="ChuChu">
     <meta name="theme-color" content="#0e122b">
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -24,7 +24,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>Jugnu</h1>
+            <h1>ChuChu</h1>
             <span id="status" class="status offline">Offline</span>
         </header>
 
@@ -37,8 +37,8 @@
                 <select id="tts-model">
                     <!-- Must match config.tts_engine. The client POSTs whatever is
                          selected here on start, so a mismatch silently overrides the
-                         server default and Jugnu speaks in the wrong voice. -->
-                    <option value="qwen3" selected>Jugnu (kids voice)</option>
+                         server default and ChuChu speaks in the wrong voice. -->
+                    <option value="qwen3" selected>ChuChu (kids voice)</option>
                     <option value="piper">Piper (fast, adult)</option>
                     <option value="xtts">XTTS v2</option>
                 </select>

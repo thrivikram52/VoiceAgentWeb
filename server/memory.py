@@ -47,7 +47,7 @@ def load_facts(memory_path: str) -> list[str]:
 
 
 def facts_prompt(facts: list[str]) -> str:
-    """The block appended to the system prompt so Jugnu opens already knowing him."""
+    """The block appended to the system prompt so ChuChu opens already knowing him."""
     if not facts:
         return ""
     return "\n\nThings you remember about him:\n- " + "\n- ".join(facts)

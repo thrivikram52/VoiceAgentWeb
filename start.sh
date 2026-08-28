@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bring up Jugnu: the server (models stay warm) and the tunnel on its fixed domain.
+# Bring up ChuChu: the server (models stay warm) and the tunnel on its fixed domain.
 #
 #   ./start.sh          run in the foreground, Ctrl-C stops both
 #   ./start.sh --quiet  no log tail
@@ -43,7 +43,7 @@ fi
 
 cat <<EOF
 
-  Jugnu is up.
+  ChuChu is up.
 
   Phone:  https://$DOMAIN/?k=$TOKEN
   Mac:    http://localhost:8080/?k=$TOKEN

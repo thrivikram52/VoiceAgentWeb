@@ -1,7 +1,7 @@
 {
-  "name": "Jugnu",
-  "short_name": "Jugnu",
-  "description": "Thrinetra's firefly friend",
+  "name": "ChuChu",
+  "short_name": "ChuChu",
+  "description": "Thrinetra's squirrel friend",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

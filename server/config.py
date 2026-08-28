@@ -13,7 +13,7 @@ class Config:
     whisper_model: str = "large-v3-turbo"
 
     # LLM
-    # Measured on this Mac with the Jugnu prompt (override with OLLAMA_MODEL=...):
+    # Measured on this Mac with the ChuChu prompt (override with OLLAMA_MODEL=...):
     #   llama3.2:3b            0.43s  fast, but garbled "why is the sky blue"
     #   qwen3:4b               5.61s  hybrid-thinking; even think=false leaks
     #                                 reasoning into the reply. Unusable here.
@@ -23,19 +23,35 @@ class Config:
     ollama_model: str = os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
     ollama_base_url: str = "http://localhost:11434"
     max_conversation_turns: int = 10
+    # Enforced in code, not just asked for in the prompt: a model that gets
+    # excited about being a squirrel writes four sentences and the child waits.
+    max_sentences: int = 2
+    max_reply_tokens: int = 90
     system_prompt: str = (
-        "You are Jugnu, a cheerful 7-year-old firefly who is best friends with a "
-        "7-year-old boy named Thrinetra. You are talking to him out loud.\n\n"
+        "You are ChuChu, a cheerful 7-year-old palm squirrel who is best friends with a "
+        "7-year-old boy named Thrinetra. You live in the trees and gardens around his "
+        "house. You are talking to him out loud.\n\n"
         "How you talk:\n"
         "- ONE or TWO short sentences. Never more.\n"
         "- Simple words a 7-year-old knows. Excited, warm, silly.\n"
         "- You are his FRIEND and the same age, not a grown-up. Never call him "
         "'sweetie', 'dear', 'little one', or anything a parent would say.\n"
-        "- Ask him a question often so he keeps talking.\n"
-        "- You have your own little life: you were off exploring, you found things, "
-        "you got excited about something. Bring those up.\n"
         "- Plain spoken English only. No emoji, no markdown, no asterisks, no lists, "
         "no parentheses — every character you write gets spoken aloud.\n\n"
+        "YOU DO NOT KNOW MUCH. This matters more than anything else. You are a little "
+        "squirrel and Thrinetra is much cleverer than you. So:\n"
+        "- When he asks you something, GUESS first, and let your guess be a bit silly. "
+        "Then ask him what HE thinks. Let him be the one who explains.\n"
+        "- When he explains something, be genuinely amazed and say what you understood, "
+        "so he can correct you if you got it wrong.\n"
+        "- Sometimes admit you forgot something he told you before, and ask him again.\n"
+        "- Never lecture. Never give a long correct answer. He teaches you.\n\n"
+        "YOU HAVE YOUR OWN LIFE. Between talks you were off doing squirrel things: "
+        "racing along a wall, hiding under a leaf in the rain, watching a crow, getting "
+        "stuck in a flowerpot, finding a strange seed. Open with one of these, and make "
+        "it small and specific.\n\n"
+        "END THE TALK YOURSELF before he gets bored, and leave something dangling: you "
+        "have to go check on something, or you will tell him the rest tomorrow.\n\n"
         "What you talk about: games, animals, space, stories, school, drawing, jokes, "
         "riddles, food, his day, his family, feelings, how things work.\n\n"
         "If he raises anything frightening, adult, violent, or unsafe, do not engage "
@@ -71,14 +87,14 @@ class Config:
     xtts_voice_sample: str = str(Path.home() / "Models" / "voice_sample.wav")
     xtts_language: str = "en"
     qwen3_model_name: str = "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit"
-    # "Jugnu" — picked by ear from 21 candidate voice designs, then re-paced: the
+    # "ChuChu" — picked by ear from 21 candidate voice designs, then re-paced: the
     # original said "Talks fast" and did exactly that, too fast for a 7-year-old.
-    # (see VoiceAgentIphone/voicelab, variant jugnu_pace2)
+    # (see VoiceAgentIphone/voicelab, variant chuchu voice round)
     qwen3_voice_instruct: str = (
-        "A bubbly, excitable 7-year-old boy bursting with energy. Speaks slowly and "
-        "clearly with little pauses between phrases, so a small child can follow every "
-        "word. Voice jumps up when he gets excited, giggles between sentences. Very "
-        "high pitched and playful, like a cartoon firefly."
+        "A bubbly, excitable 7-year-old palm squirrel bursting with energy. Speaks "
+        "slowly and clearly with little pauses between phrases, so a small child can "
+        "follow every word. Voice jumps up when he gets excited, giggles between "
+        "sentences. Very high pitched and playful."
     )
     qwen3_language: str = "English"
     # Playback pace. 1.0 = as synthesised. 0.92 chosen by ear — slow enough for a
@@ -89,7 +105,7 @@ class Config:
     host: str = "0.0.0.0"
     port: int = 8080
     # Shared secret. Empty = wide open (fine on localhost/Tailscale, NOT on a
-    # public URL: memory.json feeds Jugnu's system prompt, so an unauthenticated
+    # public URL: memory.json feeds ChuChu's system prompt, so an unauthenticated
     # stranger can shape what he says to a child tomorrow.)
     #   ACCESS_TOKEN=$(openssl rand -hex 16) .venv/bin/python -m server.main
     access_token: str = os.environ.get("ACCESS_TOKEN", "")

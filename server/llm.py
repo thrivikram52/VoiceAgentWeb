@@ -41,11 +41,15 @@ class LLMClient:
         base_url: str = "http://localhost:11434",
         system_prompt: str = "",
         max_turns: int = 10,
+        max_sentences: int = 2,
+        max_reply_tokens: int = 90,
     ):
         self.model = model
         self.base_url = base_url
         self.system_prompt = system_prompt
         self.max_turns = max_turns
+        self.max_sentences = max_sentences
+        self.max_reply_tokens = max_reply_tokens
         self._history: list[dict[str, str]] = []
 
     async def check_available(self) -> None:
@@ -92,6 +96,11 @@ class LLMClient:
         ]
 
         buffer = ""
+        # Hard cap on sentences. The prompt asks for one or two; a model that gets
+        # excited about being a squirrel writes four. There is no barge-in on some
+        # clients, so a long reply is unrecoverable — the child just waits.
+        # Stopping here also stops the TTS work for sentences nobody will hear.
+        spoken = 0
 
         async with httpx.AsyncClient(timeout=60.0) as client:
             async with client.stream(
@@ -105,6 +114,7 @@ class LLMClient:
                     "messages": messages,
                     "stream": True,
                     "think": False,
+                    "options": {"num_predict": self.max_reply_tokens},
                 },
             ) as resp:
                 async for line in resp.aiter_lines():
@@ -118,12 +128,15 @@ class LLMClient:
                     buffer += token
                     sentences, buffer = self._extract_sentences(buffer)
                     for sentence in sentences:
-                        if spoken := speakable(sentence):
-                            yield spoken
+                        if text := speakable(sentence):
+                            yield text
+                            spoken += 1
+                            if spoken >= self.max_sentences:
+                                return          # closes the stream via the context manager
 
-        # Yield remaining buffer
-        if spoken := speakable(buffer):
-            yield spoken
+        # Whatever is left over, if we still have room for it
+        if spoken < self.max_sentences and (text := speakable(buffer)):
+            yield text
 
     async def complete(self, prompt: str) -> str:
         """One-shot completion with no history and no system prompt (used by memory)."""

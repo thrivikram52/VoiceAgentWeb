@@ -140,6 +140,8 @@ async def startup():
         base_url=config.ollama_base_url,
         system_prompt=config.system_prompt,
         max_turns=config.max_conversation_turns,
+        max_sentences=config.max_sentences,
+        max_reply_tokens=config.max_reply_tokens,
     )
     await llm.check_available()
 
@@ -242,6 +244,8 @@ async def websocket_endpoint(ws: WebSocket):
         base_url=config.ollama_base_url,
         system_prompt=config.system_prompt,
         max_turns=config.max_conversation_turns,
+        max_sentences=config.max_sentences,
+        max_reply_tokens=config.max_reply_tokens,
     )
 
     session = SessionManager(

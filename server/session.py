@@ -141,7 +141,7 @@ class SessionManager:
             # 2-3s later. In that gap the client is not playing, so it is NOT
             # suppressing its mic — it streams room noise straight at us, and we
             # cancelled the reply before it was ever spoken. Any background sound
-            # meant Jugnu never finished a sentence.
+            # meant ChuChu never finished a sentence.
             if not self._audio_sent_this_turn:
                 self._interrupt_count = 0
                 return
