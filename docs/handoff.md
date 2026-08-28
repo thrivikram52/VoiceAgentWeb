@@ -28,24 +28,24 @@ Phone: `https://overdrawn-province-emu.ngrok-free.dev/?k=<.jugnu-token>`
 | Auth | Shared token gates HTTP **and** WebSocket. 10 regression tests |
 | Kid UI | The squirrel is the whole interface. State in motion, not words |
 | PWA | Manifest, squirrel icon, standalone, safe-area handled |
+| Weekly review | `server/review.py`. Counting exact, judgement by `qwen3:8b`, ~15s |
+| Parent digest | `/parent`, same token. Headline is unprompted mentions. Topic picker writes through |
 | Iteration | `./start.sh`, `POST /api/reload`, `tools/smoke_talk.py` |
 | Native iOS | Written, compiles clean, **parked** — PWA is the client |
 
 ## Next, in order
 
-1. **Weekly review pass** (task #10) — a local LLM pass over the week's transcripts
-   producing JSON: questions he asked, things he explained back, unprompted topic
-   mentions, missions done, plus safety flags (distress, declined topics, recurring
-   worries). This is the dashboard's data source, so it comes first.
-2. **Parent dashboard** (task #11) — served at `/parent` behind the same token.
-   Headline metric is **unprompted mentions** — see `requirements.md` for why that
-   one and not minutes. Also the topic picker for next week.
-3. **Eval script** (task #8) — a dozen canned kid utterances through the LLM so a
+1. **Eval script** (task #8) — a dozen canned kid utterances through the LLM so a
    prompt change is judged in 30s on identical inputs.
-4. **Sound design** — a thinking sting to cover the ~3s wait, and a sparkle on a
+2. **Sound design** — a thinking sting to cover the ~3s wait, and a sparkle on a
    right answer. Audio reward beats visual in an audio-first app.
-5. **Off-screen missions** — the mechanic that makes the screen a launcher for real
+3. **Off-screen missions** — the mechanic that makes the screen a launcher for real
    play rather than a destination. Highest-value idea not yet built.
+
+The digest cannot be judged on the transcripts it has: they are my own test
+babble ("can you hear me"), not a child talking. Do not tune those prompts
+further until there is a real week in `transcripts/` — the structural guards are
+in, the wording is fitted to noise.
 
 ## Things that will bite you
 
@@ -62,6 +62,11 @@ Phone: `https://overdrawn-province-emu.ngrok-free.dev/?k=<.jugnu-token>`
   2.5s per reply. Read `memory.json` occasionally.
 - **The wire protocol is implemented twice** — `frontend/js/websocket.js` and
   `Jugnu/Sources/VoiceClient.swift`. Nothing catches drift but runtime.
+- **A judgement prompt's example comes back as its answer.** Describe the bar;
+  never write a quotable sentence into a prompt that asks for quotes.
+- **Restarting the stack too fast 404s the tunnel** — the old ngrok agent holds
+  the domain for a few seconds. `start.sh` retries; if you kill things by hand,
+  wait ten seconds before starting again.
 - **The authtoken in the git history / chat should be rotated.**
 
 ## Open questions only Thrinetra can answer
