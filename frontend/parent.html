@@ -9,13 +9,17 @@
     <link rel="stylesheet" href="/css/parent.css">
 </head>
 <body>
+    <!-- Installed as a home-screen app there is no browser back button, so this
+         is the only way out. Sticky, because the page scrolls. -->
+    <nav class="topbar">
+        <a href="/" class="back">← ChuChu</a>
+        <button id="refresh" class="ghost" title="Read the week again">↻</button>
+    </nav>
+
     <main class="sheet">
         <header class="masthead">
-            <div>
-                <h1>The week with ChuChu</h1>
-                <p id="dates" class="dek">loading…</p>
-            </div>
-            <button id="refresh" class="ghost" title="Read the week again">↻</button>
+            <h1>The week</h1>
+            <p id="dates" class="dek">loading…</p>
         </header>
 
         <!-- The headline is not minutes. Minutes measure how long he was on a
@@ -29,10 +33,10 @@
 
         <section class="counts" id="counts"></section>
 
-        <section class="card">
-            <h2>Time, by day</h2>
+        <details class="card">
+            <summary><span class="h">Time, by day</span><span class="tally" id="tally-days"></span></summary>
             <div class="days" id="days"></div>
-        </section>
+        </details>
 
         <!-- Everything below the line is a small local model reading the week.
              It is a hint. Saying so is the difference between a useful digest and
@@ -40,31 +44,33 @@
         <p class="provenance">Below this line: read by a local model, and sometimes
            wrong. The transcript in <code>transcripts/</code> is the record.</p>
 
+        <!-- Not a <details>: the one section that must never need a tap to find.
+             It stays open whether it is empty or not. -->
         <section class="card" id="flags-card">
             <h2>Worth a look</h2>
             <ul id="flags" class="list"></ul>
         </section>
 
-        <section class="card">
-            <h2>He explained</h2>
+        <details class="card">
+            <summary><span class="h">He explained</span><span class="tally" id="tally-explained"></span></summary>
             <ul id="explained" class="list quotes"></ul>
-        </section>
+        </details>
 
-        <section class="card">
-            <h2>He asked</h2>
+        <details class="card">
+            <summary><span class="h">He asked</span><span class="tally" id="tally-questions"></span></summary>
             <ul id="questions" class="list quotes"></ul>
-        </section>
+        </details>
 
-        <section class="card">
-            <h2>Missions ChuChu set</h2>
+        <details class="card">
+            <summary><span class="h">Missions ChuChu set</span><span class="tally" id="tally-missions"></span></summary>
             <ul id="missions" class="list"></ul>
-        </section>
+        </details>
 
-        <section class="card">
-            <h2>Next week</h2>
+        <details class="card">
+            <summary><span class="h">Next week</span><span class="tally" id="tally-topic"></span></summary>
             <p class="note">Picking a topic restarts the seven-day arc from day one.</p>
             <div class="picker" id="picker"></div>
-        </section>
+        </details>
     </main>
 
     <script src="/js/parent.js"></script>

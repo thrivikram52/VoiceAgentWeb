@@ -61,6 +61,11 @@ function renderDays(byDay) {
     }));
 }
 
+/** A closed section still has to say whether it is worth opening. */
+function tally(id, n, noun) {
+    $(id).textContent = n ? `${n} ${noun}${n === 1 ? "" : "s"}` : "none";
+}
+
 function render(data) {
     const { counted, judged, topic } = data;
     $("dates").textContent =
@@ -77,6 +82,12 @@ function render(data) {
     fill($("explained"), judged.explained, "Nothing he explained back yet.");
     fill($("questions"), counted.questions, "He asked nothing this week.");
     fill($("missions"), judged.missions, "ChuChu set no missions.");
+
+    tally("tally-days", counted.days_talked, "day");
+    tally("tally-explained", judged.explained.length, "thing");
+    tally("tally-questions", counted.questions.length, "question");
+    tally("tally-missions", judged.missions.length, "mission");
+    $("tally-topic").textContent = topic ? topic.title : "not set";
 }
 
 async function renderPicker() {

@@ -10,7 +10,10 @@
 
     <!-- Add to Home Screen. iOS still reads the apple-* meta tags rather than
          the manifest for standalone mode, so both are present on purpose. -->
-    <link rel="manifest" href="/manifest.json">
+    <!-- use-credentials or the browser fetches the manifest WITHOUT the auth
+         cookie, TokenGate 404s it, and Add to Home Screen silently falls back to
+         guessed metadata. It was 404ing on every load until this was added. -->
+    <link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -60,6 +63,12 @@
         </details>
     </div>
 
-    <script type="module" src="/js/app.js"></script>
+    <!-- Order matters and there is no module system: app.js uses AudioManager and
+         VoiceWebSocket as globals. Dropping either of the first two lines leaves a
+         page that renders perfectly and does nothing at all when tapped — which is
+         exactly what happened once. -->
+    <script src="/js/audio.js"></script>
+    <script src="/js/websocket.js"></script>
+    <script src="/js/app.js"></script>
 </body>
 </html>

@@ -164,6 +164,23 @@ a quote on the wrong speaker does not add noise — it inverts the meaning.
    that exact sentence in its output as if it had found it in the transcript.
    Describe the bar, never give a quotable example.
 
+9. **A UI rewrite dropped two `<script>` tags.** `app.js` uses `AudioManager` and
+   `VoiceWebSocket` as globals; without `audio.js` and `websocket.js` it throws on
+   its first line, so no listener is ever attached. The page rendered *perfectly*
+   and ignored every tap. **A screenshot cannot tell the difference** — that is why
+   it survived a review. Locked by `test_page_loads_every_script_it_depends_on`,
+   and `app.js` now shows the failure on the squirrel instead of the console.
+
+10. **`<link rel="manifest">` is fetched without credentials.** TokenGate 404'd it
+    on every load, so Add to Home Screen silently fell back to guessed metadata.
+    Needs `crossorigin="use-credentials"`. Same trap for any sub-resource the
+    browser fetches on its own behalf rather than the page's.
+
+11. **The mic button disabled itself on disconnect.** `micBtn.disabled = !connected`
+    meant one tap to stop — or any dropped socket — left a button that could never
+    be tapped again without a page reload. The control that *starts* a session must
+    never be gated on the session being live.
+
 The common thread: **each component was correct; the seam between components was
 not.** Hence `tools/smoke_talk.py`, which pushes real audio at the running server and
 asserts a complete, uninterrupted reply. It would have caught 1, 2 and 3. Run it

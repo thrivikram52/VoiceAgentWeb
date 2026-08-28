@@ -2,11 +2,26 @@
  * Main app — wires AudioManager, VoiceWebSocket, and DOM together.
  */
 
-const audio = new AudioManager();
-const socket = new VoiceWebSocket();
-
 // DOM elements
 const micBtn = document.getElementById("mic-btn");
+const hintEl = micBtn.querySelector(".chu-hint");
+
+// There is no console on a phone. Anything that stops the squirrel working has
+// to say so on the squirrel itself, or it looks like a dead app.
+function fail(message) {
+    hintEl.textContent = message;
+    micBtn.classList.add("broken");
+}
+
+// A missing <script> above this one leaves these undefined and every listener
+// below is never attached — a page that looks perfect and ignores every tap.
+if (typeof AudioManager === "undefined" || typeof VoiceWebSocket === "undefined") {
+    fail("something is broken");
+    throw new Error("audio.js / websocket.js did not load");
+}
+
+const audio = new AudioManager();
+const socket = new VoiceWebSocket();
 const statusEl = document.getElementById("status");
 const stateEl = document.getElementById("state-indicator");
 const convoEl = document.getElementById("conversation");
@@ -22,7 +37,12 @@ let currentAssistantEl = null;
 socket.onConnectionChange = (connected) => {
     statusEl.textContent = connected ? "Online" : "Offline";
     statusEl.className = `status ${connected ? "online" : "offline"}`;
-    micBtn.disabled = !connected;
+    // The squirrel must never be un-tappable. This used to set micBtn.disabled =
+    // !connected, which locked the button the moment a session ended — a tap to
+    // stop, a dropped tunnel, a server restart — and the only way back was a page
+    // reload, which a 7-year-old will not do. The button is how you START; a
+    // closed socket is exactly when it needs to work.
+    if (!connected && isActive) stopSession();
 };
 
 socket.onStateChange = (state) => {
@@ -86,6 +106,10 @@ audio.onAudioChunk = (int16Array) => {
 audio.onAudioLevel = (level) => {
     const pct = Math.min(level * 500, 100);
     levelBar.style.width = `${pct}%`;
+    // The same number drives the squirrel. Him growing while the child talks is
+    // the one animation that is about the child rather than about the app, and
+    // it is the only feedback that his voice is arriving at all.
+    document.body.style.setProperty("--level", Math.min(level * 5, 1).toFixed(3));
 };
 
 // Client-side interrupt: user spoke during TTS playback
@@ -143,26 +167,49 @@ function addMessage(role, text, streaming = false) {
     return el;
 }
 
+function stopSession() {
+    audio.stopMic();
+    socket.disconnect();
+    micBtn.classList.remove("active");
+    hintEl.textContent = "tap to talk";
+    ttsModelSelect.disabled = false;
+    isActive = false;
+    levelBar.style.width = "0%";
+    document.body.style.setProperty("--level", 0);
+    document.body.dataset.state = "idle";
+    stateEl.textContent = "IDLE";
+    stateEl.className = "state-indicator";
+}
+
 micBtn.addEventListener("click", async () => {
+    // Squash-and-stretch on every tap, before anything else can fail. A 7-year-old
+    // needs to know the tap landed even when the mic is still waking up.
+    micBtn.classList.remove("pounce");
+    void micBtn.offsetWidth;               // restart the animation on a fast re-tap
+    micBtn.classList.add("pounce");
+    // On a timer, not on animationend: the moment the state rules take over they
+    // outrank .pounce, so the animation never finishes and the event never fires —
+    // leaving a stale class that stops the idle hop after the session ends.
+    setTimeout(() => micBtn.classList.remove("pounce"), 420);
+
     if (!isActive) {
+        // Waking the mic takes a moment and asking for permission can take much
+        // longer. Say so, rather than looking dead.
+        hintEl.textContent = "waking up…";
         try {
             await audio.startMic();
             socket.connect();
             micBtn.classList.add("active");
             ttsModelSelect.disabled = true;
             isActive = true;
+            hintEl.textContent = "listening";
         } catch (err) {
             console.error("Failed to start:", err);
-            alert("Microphone access required.");
+            // Not alert(): a modal in a home-screen app is a dead end for a child,
+            // and it blocks everything behind it.
+            fail("let me hear you first");
         }
     } else {
-        audio.stopMic();
-        socket.disconnect();
-        micBtn.classList.remove("active");
-        ttsModelSelect.disabled = false;
-        isActive = false;
-        levelBar.style.width = "0%";
-        stateEl.textContent = "IDLE";
-        stateEl.className = "state-indicator";
+        stopSession();
     }
 });

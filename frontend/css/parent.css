@@ -33,13 +33,28 @@ body {
     gap: 1rem;
 }
 
-.masthead {
+.topbar {
+    position: sticky;
+    top: calc(-1rem - env(safe-area-inset-top, 0px));   /* cancel body padding */
+    z-index: 2;
+    margin: calc(-1rem - env(safe-area-inset-top, 0px)) -1rem .6rem;
+    padding: calc(.6rem + env(safe-area-inset-top, 0px)) 1rem .6rem;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding-bottom: .4rem;
+    background: rgba(15, 42, 29, .94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(241, 231, 211, .08);
 }
+.back {
+    color: var(--mango);
+    text-decoration: none;
+    font-size: .95rem;
+    padding: .3rem 0;
+}
+
+.masthead { padding-bottom: .4rem; }
 h1 { font-family: var(--display); font-size: 1.6rem; font-weight: 400; }
 .dek { color: var(--dim); font-size: .85rem; font-variant-numeric: tabular-nums; }
 
@@ -100,13 +115,42 @@ h1 { font-family: var(--display); font-size: 1.6rem; font-weight: 400; }
     border-radius: 16px;
     padding: 1rem;
 }
-.card h2 {
+.card h2, .card .h {
     font-size: .74rem;
     font-weight: 600;
     letter-spacing: .12em;
     text-transform: uppercase;
     color: var(--dim);
-    margin-bottom: .7rem;
+}
+.card h2 { margin-bottom: .7rem; }
+
+/* Collapsed by default. The whole page fits one screen shut, and a parent
+   opens only the section they came for instead of scrolling past four. */
+details.card > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::after {
+    content: "▸";
+    margin-left: auto;
+    color: var(--dim);
+    font-size: .8rem;
+    transition: transform .15s ease;
+}
+details.card[open] > summary::after { transform: rotate(90deg); }
+details.card[open] > summary { margin-bottom: .8rem; }
+details.card > summary .h { color: var(--sand); }
+
+/* The count is the point of a closed section: it says whether opening is worth
+   it. A section with nothing in it says so without being opened. */
+.tally {
+    font-size: .72rem;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
 }
 .note { font-size: .78rem; color: var(--dim); margin-bottom: .7rem; }
 

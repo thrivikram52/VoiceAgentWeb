@@ -17,6 +17,28 @@ class TestServerSmoke:
         assert 'id="conversation"' in resp.text
         assert 'id="tts-model"' in resp.text
 
+    def test_page_loads_every_script_it_depends_on(self):
+        """app.js uses AudioManager and VoiceWebSocket as globals, so all three
+        <script> tags must be present. A UI rewrite once dropped the first two:
+        the page rendered perfectly and ignored every tap, and a screenshot could
+        not tell the difference. Nothing else catches this."""
+        page = TestClient(app).get("/").text
+        for script in ("/js/audio.js", "/js/websocket.js", "/js/app.js"):
+            assert f'src="{script}"' in page, f"{script} is not loaded by index.html"
+
+    def test_manifest_is_fetched_with_credentials(self):
+        """The manifest link is a no-credentials fetch by default, so TokenGate
+        404s it and Add to Home Screen silently loses its name, icon and
+        standalone display."""
+        page = TestClient(app).get("/").text
+        assert 'rel="manifest"' in page
+        assert 'crossorigin="use-credentials"' in page
+
+    def test_parent_page_can_get_back(self):
+        """Installed, there is no browser back button — this link is the only way
+        out of the digest."""
+        assert 'href="/"' in TestClient(app).get("/parent").text
+
     def test_websocket_connects(self):
         """Verify WebSocket endpoint accepts connections."""
         client = TestClient(app)

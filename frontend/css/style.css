@@ -93,6 +93,7 @@ body {
     font-size: min(22vw, 88px);
     line-height: 1;
     display: block;
+    transition: transform .07s linear;
 }
 
 .chu-hint {
@@ -100,7 +101,11 @@ body {
     font-size: .95rem;
     color: var(--dim);
 }
+/* Hidden once he is listening — but only after the hint has done its job of
+   saying the tap landed. */
 .chu.active .chu-hint { visibility: hidden; }
+.chu.broken { box-shadow: 0 0 0 3px rgba(196, 85, 59, .5); }
+.chu.broken .chu-hint { color: var(--brick); visibility: visible; }
 
 /* State lives in motion, not words. Set on <body> by app.js. */
 @keyframes hop {
@@ -111,12 +116,44 @@ body {
     0%, 100% { transform: scale(1); }
     50%      { transform: scale(1.06); }
 }
+/* Waiting to be tapped. Slow, so it reads as breathing rather than as a
+   notification badge demanding attention. */
+@keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.035); }
+}
+/* Squash and stretch, the oldest trick there is: overshoot, then settle. */
+@keyframes pounce {
+    0%   { transform: scale(1); }
+    28%  { transform: scale(.88, 1.1); }
+    55%  { transform: scale(1.12, .92); }
+    78%  { transform: scale(.97, 1.02); }
+    100% { transform: scale(1); }
+}
+/* Thinking: leans in, then rocks, like he is working it out. */
+@keyframes ponder {
+    0%, 100% { transform: translateY(0) rotate(-5deg) scale(.99); }
+    50%      { transform: translateY(-6px) rotate(5deg) scale(1.01); }
+}
 
+.chu                                 { animation: breathe 4.5s ease-in-out infinite; }
 .chu.active                          { animation: hop 2.6s ease-in-out infinite; }
-body[data-state="listening"] .chu    { animation: none; transform: scale(1.04);
-                                       box-shadow: 0 0 0 4px var(--mango),
-                                                   0 0 70px 18px rgba(242,169,59,.3); }
-body[data-state="thinking"]  .chu    { animation: hop 1.1s ease-in-out infinite; }
+.chu.pounce                          { animation: pounce .38s cubic-bezier(.3,1.4,.5,1); }
+
+/* Listening: he holds still and swells with the child's own voice. --level is
+   set from the mic on every audio frame, so this is the one piece of motion on
+   the screen that HE is driving. */
+body[data-state="listening"] .chu    {
+    animation: none;
+    transform: scale(calc(1.03 + var(--level, 0) * .16));
+    transition: transform .07s linear;
+    box-shadow: 0 0 0 calc(4px + var(--level, 0) * 8px) var(--mango),
+                0 0 calc(70px + var(--level, 0) * 50px) 18px rgba(242,169,59,.3);
+}
+body[data-state="listening"] .chu-face {
+    transform: scale(calc(1 + var(--level, 0) * .1));
+}
+body[data-state="thinking"]  .chu    { animation: ponder 1s ease-in-out infinite; }
 body[data-state="speaking"]  .chu    { animation: lean 1.5s ease-in-out infinite;
                                        box-shadow: 0 0 0 3px var(--mango-soft),
                                                    0 0 80px 22px rgba(242,169,59,.22); }
