@@ -1,0 +1,159 @@
+# Jugnu — architecture
+
+*Last updated 2026-08-28. Companion to `requirements.md`.*
+
+## Shape
+
+Everything runs on one Mac (M2 Max, 32GB). The phone is a thin client over a
+WebSocket. No cloud services, no API keys, no per-token cost.
+
+```mermaid
+flowchart LR
+    subgraph Phone["iPhone — Safari home-screen app"]
+        MIC[mic] --> WS1[WebSocket]
+        WS1 --> SPK[speaker]
+    end
+
+    subgraph Tunnel["ngrok — fixed domain, HTTPS"]
+        NG[overdrawn-province-emu<br/>.ngrok-free.dev]
+    end
+
+    subgraph Mac["Mac — one warm process, port 8080"]
+        GATE[TokenGate<br/>ASGI middleware] --> SESS[SessionManager]
+        SESS --> VAD[Silero VAD]
+        VAD --> STT[whisper.cpp<br/>large-v3-turbo]
+        STT --> LLM[Ollama<br/>llama3.2:3b]
+        LLM --> TTS[Qwen3-TTS 1.7B<br/>MLX · Jugnu voice]
+        TTS --> SESS
+        SESS --> LOG[(transcripts/*.jsonl)]
+        SESS --> MEM[(memory.json)]
+    end
+
+    WS1 <--> NG <--> GATE
+```
+
+**Why HTTPS is mandatory:** Safari refuses microphone access on a non-localhost
+origin without a valid certificate. That single constraint is why the tunnel exists.
+
+## Pipeline, one turn
+
+1. Phone streams Int16 PCM, 16 kHz mono, 512-sample frames (~32ms).
+2. Silero VAD segments speech and detects end-of-utterance.
+3. whisper.cpp transcribes (~0.4s).
+4. Ollama streams a reply **sentence by sentence** (~0.4s to first sentence).
+5. Each sentence goes to Qwen3-TTS as it arrives, so audio starts before the reply
+   is finished (~1.9s).
+6. Audio streams back as Int16 PCM at 24 kHz.
+
+Measured warm: **stt 0.4s · llm 0.4s · tts 1.9s**. TTS dominates. Not optimised
+further on purpose — the remaining ~1.4s is better spent on a "thinking" sound than
+on engineering.
+
+## Components
+
+| File | Role |
+|---|---|
+| `server/main.py` | FastAPI app, WebSocket endpoint, `TokenGate`, `/api/reload` |
+| `server/session.py` | The pipeline and the state machine. Barge-in lives here. |
+| `server/llm.py` | Ollama client, sentence streaming, `speakable()` |
+| `server/tts.py` | Piper / XTTS / Qwen3 engines, `_retime()` pacing |
+| `server/stt.py`, `server/vad.py` | whisper.cpp and Silero wrappers |
+| `server/memory.py` | Transcripts and durable facts |
+| `server/config.py` | **Every tunable.** Prompt, voice, model, thresholds. |
+| `frontend/` | The PWA: mic capture, playback, barge-in, manifest, icon |
+| `start.sh` | Server + tunnel, verified from outside |
+| `tools/smoke_talk.py` | End-to-end test against the running server |
+
+Related, in `../VoiceAgentIphone/`: `voicelab/` (voice research, 21 candidates) and
+`Jugnu/` (native iOS client — compiles, parked).
+
+## Wire protocol
+
+Implemented twice — `frontend/js/websocket.js` and `Jugnu/Sources/VoiceClient.swift`.
+**No shared definition; change one and the other breaks at runtime, not compile time.**
+
+| Direction | Payload |
+|---|---|
+| → on open | `{"type":"config","sampleRate":16000}` |
+| → audio | binary Int16 PCM, 16 kHz mono, 512-sample frames |
+| → barge-in | `{"type":"interrupt"}` |
+| ← audio | binary Int16 PCM at `tts_config.sampleRate` (24 kHz) |
+| ← control | `state`, `transcript`, `interrupt`, `tts_config`, `error`, `timing` |
+
+## Design decisions worth knowing
+
+**Models load once and stay warm.** Reloading between turns would dominate the
+latency budget. This is also why `/api/reload` exists: re-reading `config.py`
+mutates the existing `Config` object *in place*, so live sessions and the loaded
+TTS engines see new values without a model reload.
+
+**Guards live where paths converge, not where the bug appeared.** `speakable()`
+strips emoji/markdown/`<think>` in `llm.py` because both the chat path and the
+memory-extraction path call the LLM. `_retime()` is applied in both `synthesize()`
+and the streaming yield. `_send_audio()` is the single choke point for outgoing
+audio. Each was a deliberate choice to fix one place rather than two.
+
+**Small model beats large here.** 30B-A3B OOMed alongside Whisper and TTS. 14B
+worked but was slower and followed the format brief *less* faithfully. The job is
+style, not reasoning.
+
+**`think: false` on every Ollama request.** Hybrid-thinking models cost ~20× the
+latency (6.13s vs 0.31s measured). Harmless on models that do not think, so it is
+sent unconditionally rather than behind a per-model branch.
+
+**Auth is one ASGI middleware, not per-route checks.** `@app.middleware("http")`
+never sees WebSocket scope — see below.
+
+## Bugs that cost real time — do not re-discover these
+
+1. **Auth middleware missed the WebSocket.** `@app.middleware("http")` only sees
+   `scope["type"] == "http"`. Every HTTP test passed while `/ws` was wide open.
+   Fixed with raw ASGI middleware. Locked by `tests/test_auth.py`.
+
+2. **`add_middleware()` after `uvicorn.run()`.** `uvicorn.run()` blocks forever, so
+   the real server never registered the gate. **Unit tests could not catch this** —
+   importing the module skips `__main__` and reaches the call, so `TestClient` saw
+   a gated app while the process was open. Only a request against the running
+   server exposed it.
+
+3. **Barge-in cancelled every reply.** `SPEAKING` is set before the LLM runs, but
+   the first audio byte leaves 2–3s later. In that gap the client is not playing, so
+   it is not muting its mic — it streamed room noise, and the server cancelled the
+   reply. Fixed by arming barge-in only after audio has actually been sent.
+
+4. **The TTS dropdown overrode the server config.** `index.html` hardcoded
+   `<option value="piper" selected>`; the client POSTs whatever is selected on start.
+   Jugnu spoke in the wrong voice regardless of `config.tts_engine`.
+
+5. **ngrok domain / authtoken account mismatch.** A reserved domain belongs to one
+   ngrok account; the CLI authtoken must be that same account or the tunnel dies with
+   `ERR_NGROK_320`. Currently both are `thrivikram52@gmail.com`.
+
+The common thread: **each component was correct; the seam between components was
+not.** Hence `tools/smoke_talk.py`, which pushes real audio at the running server and
+asserts a complete, uninterrupted reply. It would have caught 1, 2 and 3. Run it
+after any pipeline change.
+
+## Operating it
+
+```sh
+./start.sh                                    # server + tunnel, verified
+curl -X POST "localhost:8080/api/reload?k=$(cat .jugnu-token)"   # after editing config.py
+.venv/bin/python tools/smoke_talk.py /tmp/q.wav                  # prove the pipeline
+.venv/bin/python -m pytest -q                                    # 36 tests
+```
+
+**`ACCESS_TOKEN` must be set or the auth gate silently turns off.** `start.sh`
+handles it; a manual `python -m server.main` does not.
+
+## Resource budget
+
+| | |
+|---|---|
+| Qwen3-TTS 1.7B (8-bit) | ~2 GB |
+| whisper.cpp large-v3-turbo | ~1.6 GB |
+| llama3.2:3b via Ollama | ~2 GB |
+| **Total** | **~6 GB of 32 GB** |
+
+Headroom is deliberate. The first attempt (30B-A3B at ~17 GB) died inside `mx.eval`
+with 3M pageouts.
