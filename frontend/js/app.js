@@ -94,6 +94,9 @@ socket.onPraise = () => {
     void micBtn.offsetWidth;
     micBtn.classList.add("pounce");            // he bounces too
 
+    // Staggered over ~0.7s rather than fired at once: in a video call the
+    // reactions trickle up, and a simultaneous burst of eight reads as a
+    // loading spinner instead of applause.
     for (let i = 0; i < 8; i++) {
         const cheer = document.createElement("span");
         cheer.className = "cheer";
@@ -101,7 +104,7 @@ socket.onPraise = () => {
         // Spread across the squirrel and stagger the launch, so it reads as a
         // burst of feeling rather than a progress bar filling.
         cheer.style.left = `${10 + Math.random() * 80}%`;
-        cheer.style.animationDelay = `${Math.random() * 0.4}s`;
+        cheer.style.animationDelay = `${i * 0.09 + Math.random() * 0.12}s`;
         cheer.style.fontSize = `${1.4 + Math.random() * 1.2}rem`;
         stageEl.append(cheer);
         // Both, because animationend is not guaranteed: CSS animations do not
@@ -109,7 +112,7 @@ socket.onPraise = () => {
         // mid-cheer comes back to a pile of emoji that never leaves. The timer
         // covers reduced-motion too, where the animation never runs at all.
         cheer.addEventListener("animationend", () => cheer.remove());
-        setTimeout(() => cheer.remove(), 2600);
+        setTimeout(() => cheer.remove(), 3600);
     }
 };
 

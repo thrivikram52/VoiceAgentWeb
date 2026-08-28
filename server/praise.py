@@ -37,3 +37,18 @@ def earned(child_said: str, chuchu_said: str) -> bool:
     if len(child_said.split()) < _MIN_WORDS:
         return False
     return bool(_DELIGHTED.search(chuchu_said))
+
+
+def answered(child_said: str, chuchu_asked: str) -> bool:
+    """He gave a real answer to a question ChuChu actually asked him.
+
+    Reading ChuChu's delight does not work during a story: the beats are fixed
+    text and never say "wow", so the hearts stopped appearing exactly when the
+    interaction got good. This path does not need his delight — the question is
+    right there, and a child who answers it in a whole sentence has done the
+    thing we wanted. There is no right answer to check against and there should
+    not be: this is a reaction, like a thumbs-up in a meeting, not a mark.
+    """
+    if not chuchu_asked.rstrip().endswith("?"):
+        return False
+    return len(child_said.split()) >= _MIN_WORDS

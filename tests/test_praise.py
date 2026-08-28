@@ -41,3 +41,29 @@ class TestEarned:
 
     def test_an_empty_turn_is_safe(self):
         assert not praise.earned("", "")
+
+
+class TestAnsweringAQuestion:
+    """During a story the beats are fixed text and never say "wow", so reading
+    ChuChu's delight found nothing — the hearts stopped appearing exactly when
+    the interaction got good."""
+
+    BEAT = ("So he looked around, and he saw little pebbles lying on the ground. "
+            "Ooh! What do you think he did with the pebbles?")
+
+    def test_a_real_answer_is_celebrated(self):
+        assert praise.answered("i think he puts the stones in the pot", self.BEAT)
+
+    def test_a_grunt_is_not(self):
+        assert not praise.answered("dunno", self.BEAT)
+
+    def test_nothing_fires_when_no_question_was_asked(self):
+        """He has to have been asked something. Celebrating a sentence nobody
+        invited is how the hearts stop meaning anything."""
+        beat = "He dropped them in the pot, one by one by one!"
+        assert not praise.answered("that is so funny chuchu", beat)
+
+    def test_a_wrong_answer_is_still_celebrated(self):
+        """Deliberate. This is a thumbs-up in a meeting, not a mark — he is being
+        thanked for thinking, and the next beat tells him what really happened."""
+        assert praise.answered("i think he flew away and gave up", self.BEAT)

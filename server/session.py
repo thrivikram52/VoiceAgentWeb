@@ -64,6 +64,7 @@ class SessionManager:
         self._audio_sent_this_turn = False
         self._story: story.Story | None = None
         self._story_offered = False
+        self._answered_a_question = False
 
         # Carry what we learned about him into this session's system prompt.
         facts = memory.load_facts(config.memory_path)
@@ -321,6 +322,10 @@ class SessionManager:
         if self._story is None:
             return None
 
+        # Did he just answer the question the last beat asked him? Worked out
+        # before stepping, because after it last_line is the NEXT thing.
+        self._answered_a_question = praise.answered(said, self._story.last_line)
+
         said_back = []
         # Two turns need no separate reply: the one where he asked for a story
         # (the story is the reply), and any turn where he is retelling (the next
@@ -457,7 +462,8 @@ class SessionManager:
                     # Sent after the reply is complete, so the hearts land while
                     # ChuChu is still saying the delighted thing rather than
                     # before he has said anything at all.
-                    if praise.earned(result.text, reply):
+                    if (praise.earned(result.text, reply)
+                            or self._answered_a_question):
                         await self.ws.send_json({"type": "praise"})
                     await self.ws.send_json({
                         "type": "timing",

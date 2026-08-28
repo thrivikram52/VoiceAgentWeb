@@ -165,17 +165,32 @@ body[data-state="speaking"]  .chu    { animation: lean 1.5s ease-in-out infinite
    The stage is the positioning context so they rise past ChuChu himself. */
 .stage { position: relative; }
 
+/* Like a reaction in a video call: it rises past everything, wobbles a little on
+   the way, and is gone. Two variants so eight at once do not move as one block —
+   a synchronised burst reads as a progress animation, not as feeling. */
 .cheer {
     position: absolute;
-    bottom: 32%;
+    bottom: 6%;
     pointer-events: none;
-    animation: cheer 1.9s ease-out forwards;
+    animation: cheer 2.4s cubic-bezier(.25, .6, .3, 1) forwards;
     will-change: transform, opacity;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .35));
 }
+.cheer:nth-child(even) { animation-name: cheer-alt; }
+
 @keyframes cheer {
-    0%   { transform: translateY(0) scale(.4) rotate(-8deg); opacity: 0; }
-    18%  { transform: translateY(-18px) scale(1.15) rotate(4deg); opacity: 1; }
-    100% { transform: translateY(-180px) scale(.85) rotate(-6deg); opacity: 0; }
+    0%   { transform: translate(0, 0) scale(.3) rotate(-10deg); opacity: 0; }
+    12%  { transform: translate(0, -30px) scale(1.2) rotate(5deg); opacity: 1; }
+    45%  { transform: translate(18px, -160px) scale(1) rotate(-6deg); opacity: 1; }
+    75%  { transform: translate(-10px, -280px) scale(.95) rotate(6deg); opacity: .8; }
+    100% { transform: translate(6px, -400px) scale(.8) rotate(-4deg); opacity: 0; }
+}
+@keyframes cheer-alt {
+    0%   { transform: translate(0, 0) scale(.3) rotate(8deg); opacity: 0; }
+    12%  { transform: translate(0, -26px) scale(1.15) rotate(-6deg); opacity: 1; }
+    45%  { transform: translate(-22px, -150px) scale(1) rotate(7deg); opacity: 1; }
+    75%  { transform: translate(12px, -270px) scale(.92) rotate(-5deg); opacity: .8; }
+    100% { transform: translate(-8px, -390px) scale(.78) rotate(3deg); opacity: 0; }
 }
 
 /* ---------- caption ---------- */
