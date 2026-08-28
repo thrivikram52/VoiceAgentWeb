@@ -32,6 +32,7 @@ at a time, every question answered on the way. There is nothing to classify and
 nothing to recover from.
 """
 
+import datetime
 import json
 import logging
 import pathlib
@@ -49,24 +50,30 @@ _ASKS = re.compile(
 )
 
 #: Spoken exactly as written, so keep them short, plain and in his voice — every
-#: character here goes to the speaker. The question inside a middle beat is the
-#: one that matters most: predicting before being told is what turns listening
-#: into thinking.
+#: character here goes to the speaker.
+#:
+#: EVERY beat ends with a question, and that is the design, not decoration. A
+#: story told at a child is a recording; a story that keeps stopping to ask him
+#: something is a conversation, and he is doing the thinking in the gaps. The
+#: questions are deliberately of different kinds — predict, decide, remember
+#: something of your own, work out why — so it never settles into a quiz.
 CATALOGUE = {
     "thirsty_crow": {
         "title": "The Thirsty Crow",
         "topic": "panchatantra",
         "beats": [
-            "Okay okay listen! There was a crow, and it was the hottest day ever, "
-            "and he was SO thirsty he could hardly flap his wings. He looked "
-            "everywhere for water and there was none anywhere.",
-            "Then he found a pot! But there was only a tiny bit of water right at "
-            "the very bottom. He put his beak in and stretched and stretched, and "
-            "he could not reach it.",
+            "Okay okay listen! I saw a crow on the wall today and it made me "
+            "remember this. There was a crow, and it was the HOTTEST day ever, "
+            "and he was so thirsty he could hardly flap his wings. Have you ever "
+            "been that thirsty?",
+            "He looked everywhere and there was no water anywhere. Then he found "
+            "a pot! But the water was right down at the very bottom and his beak "
+            "could not reach it. What would you do if you were him?",
             "So he looked around, and he saw little pebbles lying on the ground. "
-            "What do you think he did with the pebbles?",
+            "Ooh! What do you think he did with the pebbles?",
             "He dropped them in the pot, one by one by one! And the water came up "
-            "and up and up, until he could reach it, and he drank the whole lot.",
+            "and up and up until he could drink the whole lot. Why do you think "
+            "the water came up when he put the stones in?",
         ],
         "moral": "a little idea can beat a big problem",
     },
@@ -75,16 +82,17 @@ CATALOGUE = {
         "topic": "panchatantra",
         "beats": [
             "There was a teeny tiny mouse, and he ran right over a sleeping "
-            "lion's nose! The lion woke up and caught him in one enormous paw.",
+            "lion's nose! The lion woke up and caught him in one enormous paw. "
+            "Ooh, do you think the lion ate him?",
             "The mouse squeaked, please let me go, and one day I will help you "
-            "back! And the lion laughed and laughed. How could a little mouse "
-            "help a lion? But he let him go anyway.",
-            "Then days later, the lion got caught in a hunter's net, and he could "
-            "not get out however loud he roared. Who do you think came to help "
-            "him?",
-            "The little mouse heard him! He ran all the way there and chewed "
-            "through the ropes with his tiny teeth, one by one, until the lion "
-            "was free.",
+            "back! And the lion laughed and laughed. Do you think a little mouse "
+            "could ever help a great big lion?",
+            "Well, the lion let him go. And then days later the lion got caught "
+            "in a hunter's net, and he could not get out however loud he roared. "
+            "Who do you think came to help him?",
+            "The little mouse! He chewed through the ropes with his tiny teeth "
+            "until the lion was free. How do you think the lion felt about "
+            "laughing at him before?",
         ],
         "moral": "nobody is too small to help, and a kindness comes back to you",
     },
@@ -94,16 +102,16 @@ CATALOGUE = {
         "beats": [
             "There was a monkey who lived in a rose apple tree by the river, and "
             "every single day he threw sweet fruit down to his friend the "
-            "crocodile.",
+            "crocodile. Do you have a friend you share things with?",
             "But the crocodile's wife tasted the fruit and said, if the fruit is "
             "this sweet, that monkey's heart must be sweeter. Go and bring me his "
-            "heart!",
-            "So the crocodile said, come for a ride on my back! And then he "
-            "stopped right in the deep middle of the river and told the monkey "
-            "the truth. What would YOU do, stuck out there in the middle?",
-            "The monkey said, oh no! I left my heart hanging up in my tree! Take "
-            "me back and I will fetch it. So the crocodile swam back, and the "
-            "monkey jumped into his tree and stayed there.",
+            "heart! What do you think the crocodile should do?",
+            "He said, come for a ride on my back! And then he stopped right in "
+            "the deep middle of the river and told the monkey the truth. What "
+            "would YOU do, stuck out there in the middle?",
+            "The monkey said, oh no! I left my heart hanging up in my tree! So "
+            "the crocodile swam back, and the monkey jumped into his tree and "
+            "stayed there. Was that crocodile ever really his friend?",
         ],
         "moral": "thinking fast gets you out of trouble, and a friend who wants to "
                  "hurt you was never a friend",
@@ -113,19 +121,41 @@ CATALOGUE = {
         "topic": "panchatantra",
         "beats": [
             "Two cats found one piece of roti, and they fought and fought over "
-            "it, because each one was sure the other one got more.",
+            "it, because each one was sure the other one got more. Have you ever "
+            "argued with somebody over something?",
             "A monkey came past and said, I will help! I will share it out "
-            "perfectly fairly. And the cats said yes please.",
-            "So he broke it in two and put the pieces on a weighing scale. One "
-            "side was heavier, so he took a big bite off that side to make them "
-            "even. What do you think happened next?",
-            "Now the other side was heavier! So he bit that one. And then the "
-            "other one. Bite, bite, bite, until there was nothing left at all, "
-            "and the monkey walked off with a very full tummy.",
+            "perfectly fairly. And the cats said yes please. Do you think that "
+            "was a good idea?",
+            "He broke it in two and weighed the pieces. One side was heavier, so "
+            "he took a big bite off that side to make them even. What do you "
+            "think happened next?",
+            "Now the other side was heavier! So he bit that one. Bite, bite, "
+            "bite, until there was nothing left at all. What should those two "
+            "cats have done instead?",
         ],
         "moral": "when two people fight, somebody else takes the prize",
     },
 }
+
+
+#: ChuChu offering, rather than waiting to be asked. Rotated by how many he has
+#: heard so it is not the same words every time.
+OFFERS = [
+    "Ooh, I heard the BEST story today. Do you want me to tell you?",
+    "I have a story stuck in my head all day! Shall I tell you it?",
+    "Guess what, my grandpa told me a story this morning. Want to hear it?",
+]
+
+#: "i want" needs its object: "I want to talk about dinosaurs" is him saying no
+#: to the story and yes to something better, and starting a story over the top of
+#: that is the whole failure this feature is supposed to avoid.
+_YES = re.compile(r"^\s*(yes|yeah|yep|ya|yup|ok|okay|sure|please|go on|tell me|"
+                  r"alright|mm+ hm+|i want (to hear|it|one|a story))\b", re.I)
+
+
+def is_yes(text: str) -> bool:
+    """Did he take up the offer? Only ever asked right after one was made."""
+    return bool(_YES.search(text.strip()))
 
 
 def wants_story(text: str) -> bool:
@@ -183,15 +213,35 @@ def answer_prompt(said: str, after: str = "", truth: str = "") -> str:
     return (
         "You are ChuChu, a cheerful 7-year-old palm squirrel talking out loud to "
         f"your best friend Thrinetra, who is 7.\n\n{context}{truth_block}"
-        f"And he said:\n\"{said}\"\n\n"
-        "Say ONE short sentence back to him, warmly, the way a 7-year-old friend "
-        "would. If he has guessed what happens next, do NOT say whether he is "
-        "right or wrong — say something excited like ooh, good guess, let us see! "
-        "If he asked you something you do not know, guess something silly and "
-        "admit you are not sure. Do NOT tell any of the story. Reply with the one "
-        "sentence and nothing else.\n\n"
+        f"And he answered:\n\"{said}\"\n\n"
+        "Say ONE short sentence back about WHAT HE JUST SAID — not about the "
+        "story. If he told you something about himself, be interested in that. "
+        "If he guessed what happens next, do NOT say whether he is right or "
+        "wrong; say something excited like ooh, good guess, let us see! If he "
+        "asked you something you do not know, guess something silly and admit "
+        "you are not sure. Never continue the story and never suggest what the "
+        "characters should do. Reply with the one sentence and nothing else.\n\n"
         "Plain spoken English, no emoji, no asterisks."
     )
+
+
+def told_today() -> bool:
+    """Has he already had a story today? Decides whether ChuChu offers one."""
+    try:
+        return json.loads(pathlib.Path(STATE).read_text()).get("last") == _today()
+    except FileNotFoundError:
+        return False
+    except Exception:
+        return False
+
+
+def offer() -> str:
+    """The line ChuChu opens with when a story is going spare."""
+    return OFFERS[len(_heard()) % len(OFFERS)]
+
+
+def _today() -> str:
+    return datetime.date.today().isoformat()
 
 
 def _heard() -> list[str]:
@@ -207,7 +257,9 @@ def _heard() -> list[str]:
 def _remember_heard(key: str) -> None:
     heard = [k for k in _heard() if k != key] + [key]
     try:
-        pathlib.Path(STATE).write_text(json.dumps({"heard": heard}, indent=2))
+        pathlib.Path(STATE).write_text(
+            json.dumps({"heard": heard, "last": _today()}, indent=2)
+        )
     except Exception as e:
         logger.error(f"story state write failed: {e}")
 

@@ -63,6 +63,7 @@ class SessionManager:
         self._last_speak_end = 0.0  # when bot last stopped speaking
         self._audio_sent_this_turn = False
         self._story: story.Story | None = None
+        self._story_offered = False
 
         # Carry what we learned about him into this session's system prompt.
         facts = memory.load_facts(config.memory_path)
@@ -98,8 +99,70 @@ class SessionManager:
     async def _send_interrupt(self) -> None:
         await self.ws.send_json({"type": "interrupt"})
 
+    #: ChuChu opening rather than waiting to be spoken to. He has a life between
+    #: visits — the character prompt is full of it — so opening with what he has
+    #: been up to is in character, and it hands Thrinetra something to react to
+    #: instead of a silent screen to think of something for.
+    _OPENER = (
+        "You are ChuChu, a cheerful 7-year-old palm squirrel. Your best friend "
+        "Thrinetra, who is 7, has just come to talk to you.\n\n"
+        "Say hello in TWO short sentences: one small specific thing that happened "
+        "to you today as a squirrel — you raced along a wall, hid under a leaf, "
+        "watched a crow, got stuck in a flowerpot, found a strange seed — and "
+        "then ONE question for him.{about}\n\n"
+        "You are a little squirrel and you do not know things. Never state a fact "
+        "about the world, a story, or a person — ask him instead.\n\n"
+        "Plain spoken English, no emoji, no asterisks. Reply with the two "
+        "sentences and nothing else."
+    )
+
     async def start(self) -> None:
         await self._send_state(SessionState.LISTENING)
+
+    async def open_talk(self) -> None:
+        """ChuChu speaks first.
+
+        Called after tts_config so the client knows the sample rate. Failures are
+        swallowed: an opening line is a nicety, and a session that will not start
+        because the greeting broke is not.
+        """
+        try:
+            # The weekly topic is deliberately NOT in this prompt. Told to open
+            # with a question about Ramayana, llama3.2:3b said "did you hear how
+            # Rama rescued his brother Lakshmana from the demon king Ravana's
+            # wife Sita" — three facts, all wrong, stated to a child as true.
+            # Softening it to "ask what HE knows" helped but still leaked a claim
+            # one run in three. The topic reaches him through topic.prompt_block()
+            # during the conversation, where the "you do not know much, guess and
+            # ask him" rules apply. The opener is just hello and his own day.
+            lines = [speakable(await self.llm.complete(
+                self._OPENER.format(about="")
+            ))]
+
+            # …and if he has not had a story today, offer him one rather than
+            # waiting to be asked. Fixed words, because the offer has to actually
+            # be an offer — a model asked to "maybe mention a story" mentions
+            # everything except a story.
+            if not story.told_today():
+                lines.append(story.offer())
+                self._story_offered = True
+
+            await self._send_state(SessionState.SPEAKING)
+            self._audio_sent_this_turn = False
+            first = True
+            for line in lines:
+                if not line:
+                    continue
+                await self._send_transcript(
+                    "assistant", " ".join(lines), final=(line is lines[-1])
+                )
+                await self._speak(line, first)
+                first = False
+        except Exception as e:
+            logger.error(f"opening line failed: {e}")
+        finally:
+            self._last_speak_end = time.monotonic()
+            await self._send_state(SessionState.LISTENING)
 
     async def handle_interrupt_from_client(self) -> None:
         """Handle interrupt signal sent by the browser (client-side detection)."""
@@ -243,7 +306,13 @@ class SessionManager:
         what makes a digression harmless rather than something to recover from.
         """
         just_started = False
-        if self._story is None and story.wants_story(said):
+        # He asked for one, or he said yes to the one ChuChu just offered. The
+        # offer only counts for the very next thing he says: "yes" three turns
+        # later is agreeing with something else entirely.
+        offered = self._story_offered
+        self._story_offered = False
+        if self._story is None and (story.wants_story(said)
+                                    or (offered and story.is_yes(said))):
             week = topic.current()
             self._story = story.Story(story.pick(week["key"] if week else None))
             just_started = True

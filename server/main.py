@@ -344,9 +344,14 @@ async def websocket_endpoint(ws: WebSocket):
 
     await session.start()
 
-    # Tell client what sample rate to use for TTS playback
+    # Tell client what sample rate to use for TTS playback. MUST come before the
+    # opening line — the client cannot play audio it does not know the rate of.
     if _active_tts is not None:
         await ws.send_json({"type": "tts_config", "sampleRate": _active_tts.sample_rate})
+
+    # ChuChu speaks first, rather than presenting a child with a silent screen
+    # and the job of thinking of something to say.
+    await session.open_talk()
 
     try:
         while True:

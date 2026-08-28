@@ -157,3 +157,56 @@ class TestPicking:
                 s.step("")
             s.step(RETOLD)
         assert story.pick() in story.CATALOGUE      # oldest, not a crash
+
+
+class TestChuChuStartsIt:
+    """He opens. A silent screen makes a 7-year-old responsible for thinking of
+    something to say, which is exactly the moment he goes back to a game."""
+
+    @pytest.mark.parametrize("said", ["yes", "yeah!", "ok", "sure", "tell me",
+                                      "yes please chuchu"])
+    def test_taking_up_the_offer(self, said):
+        assert story.is_yes(said)
+
+    @pytest.mark.parametrize("said", ["no", "not now", "i want to talk about dinosaurs"])
+    def test_turning_it_down(self, said):
+        assert not story.is_yes(said)
+
+    def test_the_offer_is_an_actual_offer(self, clean):
+        """Fixed words on purpose: a model asked to "maybe mention a story"
+        mentions everything except a story."""
+        assert story.offer().rstrip().endswith("?")
+        assert "story" in story.offer().lower()
+
+    def test_the_offer_rotates(self, clean, monkeypatch):
+        seen = set()
+        for n in range(len(story.OFFERS)):
+            monkeypatch.setattr(story, "_heard", lambda n=n: ["x"] * n)
+            seen.add(story.offer())
+        assert len(seen) == len(story.OFFERS)
+
+    def test_no_second_story_the_same_day(self, clean):
+        assert not story.told_today()
+        s = story.Story("thirsty_crow")
+        for _ in range(len(s.data["beats"]) + 1):
+            s.step("")
+        s.step(RETOLD)
+        assert story.told_today()
+
+
+class TestEveryBeatIsAQuestion:
+    def test_the_story_is_a_conversation_not_a_recording(self):
+        """A story told AT a child is a recording. One that stops to ask him
+        something is a conversation, and he does the thinking in the gaps."""
+        for key, data in story.CATALOGUE.items():
+            for i, beat in enumerate(data["beats"]):
+                assert beat.rstrip().endswith("?"), f"{key} beat {i}"
+
+    def test_the_questions_are_not_all_the_same_shape(self):
+        """Four "what happens next" in a row is a quiz. Mix prediction with
+        opinion and with his own life, or he learns the rhythm and stops
+        thinking."""
+        for key, data in story.CATALOGUE.items():
+            openers = {beat.rsplit(".", 1)[-1].strip().split()[0].lower()
+                       for beat in data["beats"]}
+            assert len(openers) >= 3, f"{key}: {openers}"
