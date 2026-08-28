@@ -306,7 +306,13 @@ async def choose_topic(request: Request):
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
-    logger.info("Client connected")
+    logger.info(f"Client connected (tts={_active_tts_engine})")
+    # A switched engine is invisible from the outside and looks exactly like a
+    # broken bot — ChuChu went silent for a whole evening because /api/tts/load
+    # had been called with xtts and nothing said so.
+    if _active_tts_engine != config.tts_engine:
+        logger.warning(f"TTS engine is {_active_tts_engine!r}, not the configured "
+                       f"{config.tts_engine!r} — POST /api/tts/load to put it back")
 
     # Each connection gets its own VAD (has internal state) and LLM (separate conversation history)
     # STT and TTS are stateless and shared across connections

@@ -15,7 +15,16 @@ class TestServerSmoke:
         # Assert on structure, not the character's name — the name has changed
         # twice already and each rename broke this test for no real reason.
         assert 'id="conversation"' in resp.text
-        assert 'id="tts-model"' in resp.text
+        assert 'id="mic-btn"' in resp.text
+
+    def test_the_kid_screen_cannot_switch_the_voice_engine(self):
+        """It could, from a picker behind the gear on the phone. It got tapped, the
+        engine swapped to XTTS globally, and ChuChu went silent for the evening.
+        Voice selection is a server-side config decision, not a control that sits
+        one tap away from a 7-year-old."""
+        page = TestClient(app).get("/").text
+        assert 'id="tts-model"' not in page
+        assert "/api/tts/load" not in TestClient(app).get("/js/app.js").text
 
     def test_page_loads_every_script_it_depends_on(self):
         """app.js uses AudioManager and VoiceWebSocket as globals, so all three

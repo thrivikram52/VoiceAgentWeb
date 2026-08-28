@@ -61,6 +61,29 @@ before: the lab generated at bf16 and full speed while the app shipped 8-bit at
 Play them without naming them. Whatever he picks goes into
 `config.qwen3_voice_instruct`.
 
+### 4. "No voice from bot" — *fixed, and the cause is worth knowing*
+
+Reported the same evening. ChuChu was completely silent.
+
+Nothing was wrong with the voice. The TTS engine picker behind the gear on his
+screen had been tapped: the phone POSTed `/api/tts/load` with `piper`, then
+`xtts`. That switch is **global and sticky** — every session afterwards used the
+wrong engine until the server restarted, and nothing anywhere said so.
+
+Two fixes, because there were two faults:
+
+- **The picker is gone from his screen.** Choosing a voice engine is a
+  server-side decision. It has no business sitting one tap from a 7-year-old.
+  `config.tts_engine` is the only authority; use `curl /api/tts/load` to compare.
+- **A mismatched engine now logs a warning on every connection**, so the next
+  time something like this happens it is one `grep` rather than an evening.
+
+A separate self-inflicted version of the same bug: raising the pause window to
+1400ms broke `tools/smoke_talk.py`, which sent a hardcoded 1.28s of trailing
+silence — under the new threshold, so the VAD never ended the utterance and the
+test reported "no audio". It reads exactly like broken TTS. The tail is computed
+from the config now.
+
 ---
 
 ## Earlier — reported by his father, watching him use it

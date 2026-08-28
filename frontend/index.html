@@ -48,17 +48,14 @@
             <div class="parent-body">
                 <span id="status" class="status offline">Offline</span>
                 <span id="state-indicator" class="state-indicator">IDLE</span>
-                <label for="tts-model">Voice</label>
-                <select id="tts-model">
-                    <!-- Must match config.tts_engine. The client POSTs whatever is
-                         selected here on start, so a mismatch silently overrides the
-                         server default and ChuChu speaks in the wrong voice. -->
-                    <option value="qwen3" selected>ChuChu (kids voice)</option>
-                    <option value="piper">Piper (fast, adult)</option>
-                    <option value="xtts">XTTS v2</option>
-                </select>
-                <span id="tts-status" class="tts-status"></span>
                 <a href="/parent" class="parent-link">The week →</a>
+                <!-- The TTS engine picker used to live here. One tap swapped the
+                     voice globally for every session until the server restarted,
+                     from a control sitting one gear-tap away from a 7-year-old.
+                     It got tapped, the engine went to XTTS, and ChuChu went silent
+                     for an evening. config.tts_engine is the only authority now;
+                     to compare engines, curl /api/tts/load. -->
+                <span class="engine" id="engine-note"></span>
             </div>
         </details>
     </div>

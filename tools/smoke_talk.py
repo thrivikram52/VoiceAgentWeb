@@ -17,6 +17,9 @@ import wave
 
 import websockets
 
+from server.config import Config
+
+config = Config()
 URL = "ws://localhost:8080/ws?k=" + pathlib.Path(".jugnu-token").read_text().strip()
 FRAME = 512  # samples @ 16 kHz, matching the browser client
 
@@ -38,8 +41,12 @@ async def main(wav_path: str) -> int:
             for i in range(0, len(pcm), step):
                 await ws.send(pcm[i : i + step])
                 await asyncio.sleep(0.032)          # real-time pacing
-            # Trailing silence so the server's VAD sees end-of-speech.
-            for _ in range(40):
+            # Trailing silence so the server's VAD sees end-of-speech. Derived
+            # from the config, never hardcoded: this was 40 frames (1.28s) and
+            # raising silence_duration_ms to 1400ms made the test fail with "no
+            # audio" — which reads exactly like a broken TTS.
+            tail = int((config.silence_duration_ms / 1000) * 16000 / FRAME) + 20
+            for _ in range(tail):
                 await ws.send(b"\x00" * step)
                 await asyncio.sleep(0.032)
 
