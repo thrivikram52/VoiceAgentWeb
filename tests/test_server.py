@@ -12,7 +12,10 @@ class TestServerSmoke:
         client = TestClient(app)
         resp = client.get("/")
         assert resp.status_code == 200
-        assert "Jugnu" in resp.text
+        # Assert on structure, not the character's name — the name has changed
+        # twice already and each rename broke this test for no real reason.
+        assert 'id="conversation"' in resp.text
+        assert 'id="tts-model"' in resp.text
 
     def test_websocket_connects(self):
         """Verify WebSocket endpoint accepts connections."""
