@@ -78,7 +78,18 @@ class Config:
 
     # VAD
     vad_threshold: float = 0.5
-    silence_duration_ms: int = 500
+    # How long he may go quiet before ChuChu decides he has finished.
+    #
+    # 500ms is a fine default for an adult dictating. It is wrong for a 7-year-old:
+    # Thrinetra pauses mid-thought, between sentences, while he works out what he
+    # means — and ChuChu was answering into those gaps and talking over him. That
+    # is the single most discouraging thing a talking toy can do to a child.
+    #
+    # The cost of raising it is a longer wait before every reply, which is the
+    # cheaper mistake by far: waiting is boring, being interrupted is rejecting.
+    # Raise further if he is still being cut off; his pauses, not our latency
+    # budget, decide this number.
+    silence_duration_ms: int = 1400
 
     # Barge-in
     interrupt_vad_threshold: float = 0.8
@@ -102,9 +113,13 @@ class Config:
         "sentences. Very high pitched and playful."
     )
     qwen3_language: str = "English"
-    # Playback pace. 1.0 = as synthesised. 0.92 chosen by ear — slow enough for a
-    # 7-year-old to follow, fast enough to stay artifact-free. Pitch is preserved.
-    tts_speed: float = 0.92
+    # Playback pace. 1.0 = as synthesised. Pitch is preserved (phase vocoder), so
+    # this only changes delivery speed.
+    #   0.92  first attempt — Thrinetra still said it was too fast
+    #   0.85  current
+    # Below about 0.80 atempo starts to smear consonants and he sounds drunk;
+    # if 0.85 is still fast, change the voice description rather than this number.
+    tts_speed: float = 0.85
 
     # Server
     host: str = "0.0.0.0"

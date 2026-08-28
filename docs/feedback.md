@@ -1,0 +1,85 @@
+# What Thrinetra said
+
+The running record of feedback from the seven-year-old this is built for, and
+what changed because of it.
+
+He is the only real test. Nobody in this project can judge whether ChuChu is too
+fast, too sharp, or too interrupting — those are facts about his ears and his
+speech, not about the code. So every entry here outranks any opinion of mine, and
+anything reversed for his sake stays reversed.
+
+**How to add an entry:** date it, quote him as closely as possible, name the knob
+it maps to, and record whether it is fixed or still open. A complaint with no
+knob named is still worth writing down — finding the knob is our job.
+
+---
+
+## 2026-08-29 — voice and interruption
+
+Three things, given through his father after using the app.
+
+### 1. "Voice is too fast" — *still open, second attempt shipped*
+
+Reported once before and it was changed then; he says it is **still** too fast.
+
+| | |
+|---|---|
+| Knob | `config.tts_speed` — phase-vocoder time-stretch, pitch preserved |
+| Was | 1.0 → 0.92 (first attempt, on his earlier complaint) |
+| Now | **0.85** |
+| Ceiling | Below ~0.80 `atempo` smears consonants and he starts to sound slurred. If 0.85 is still fast, the fix is the voice description, not this number. |
+
+### 2. "Bot started responding while I was still talking" — *fixed*
+
+The most important of the three. He speaks slowly and pauses between sentences;
+ChuChu treated the first pause as his turn ending and talked over him.
+
+| | |
+|---|---|
+| Knob | `config.silence_duration_ms` — how long he may go quiet before we decide he has finished |
+| Was | 500ms — a sensible default for an adult dictating, wrong for a child thinking |
+| Now | **1400ms** |
+| Trade | Every reply now waits ~0.9s longer. That is the cheaper mistake: waiting is boring, being interrupted is rejecting. |
+
+Raise it further if he is still cut off. **His pauses decide this number, not our
+latency budget.**
+
+### 3. "Voice is too sharp — can it have an Indian accent?" — *candidates ready, his pick pending*
+
+The shipped description ends "Very high pitched and playful", and that phrase is
+what makes it shrill through a phone speaker.
+
+Six candidates in `VoiceAgentIphone/voicelab/pick7/`, lettered A–F with the key
+in `KEY.txt`. **B is the current voice** — in the set on purpose, so a preference
+means something. Two axes are varied: softness, and Indian accent.
+
+Generated at speed 0.85 through the same `atempo` the server uses, so what he
+hears in the taste test is what he will hear in the app. (This was a real gap
+before: the lab generated at bf16 and full speed while the app shipped 8-bit at
+0.92.)
+
+Play them without naming them. Whatever he picks goes into
+`config.qwen3_voice_instruct`.
+
+---
+
+## Earlier — reported by his father, watching him use it
+
+| | |
+|---|---|
+| Voice too fast | First report. `tts_speed` 1.0 → 0.92. Not enough — see above. |
+| Kids voice is non-negotiable | Drove the whole architecture. "Fully on-device" was dropped so a real kid voice was possible; that trade is the reason any of this works. |
+| Can't read fast at 7 | No transcript on the kid's screen. The squirrel carries state in motion instead of words. |
+| Rejected the points-and-jars reward | Explicitly did not want a rewards mechanic. Not built, and not to be reintroduced. |
+
+---
+
+## Open questions only he can answer
+
+1. Does ChuChu need to keep talking with the screen off? Decides PWA vs native.
+2. Is his speech transcribed accurately? Child ASR is materially worse than adult
+   — watch `transcripts/`.
+3. Does the voice stay consistent between utterances, or drift?
+4. Does the weekly topic land, or does it feel like a lesson?
+5. Does he ever bring the topic up first? That is the headline number on the
+   parent digest, and it is the only cheap evidence that any of this teaches.
