@@ -103,14 +103,20 @@ class Config:
     xtts_voice_sample: str = str(Path.home() / "Models" / "voice_sample.wav")
     xtts_language: str = "en"
     qwen3_model_name: str = "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit"
-    # "ChuChu" — picked by ear from 21 candidate voice designs, then re-paced: the
-    # original said "Talks fast" and did exactly that, too fast for a 7-year-old.
-    # (see VoiceAgentIphone/voicelab, variant chuchu voice round)
+    # "ChuChu" — picked by ear from 21 candidate voice designs, then re-paced, then
+    # softened twice. Thrinetra said it was "too sharp": the culprit was the phrase
+    # "Very high pitched", which through a phone speaker is genuinely piercing.
+    # This is voicelab's chuchu_s2 — the middle of three softness levels.
+    #   chuchu_s1  a nudge softer, keeps more of the excitable edge
+    #   chuchu_s2  current
+    #   chuchu_s3  hushed and breathy; past this he stops sounding like a squirrel
+    # Regenerate all three: voicelab/voice_test.py --only chuchu_s1,chuchu_s2,chuchu_s3
+    #                                              --short --speed 0.85
     qwen3_voice_instruct: str = (
-        "A bubbly, excitable 7-year-old palm squirrel bursting with energy. Speaks "
-        "slowly and clearly with little pauses between phrases, so a small child can "
-        "follow every word. Voice jumps up when he gets excited, giggles between "
-        "sentences. Very high pitched and playful."
+        "A gentle, soft-spoken 7-year-old palm squirrel. Warm, rounded, slightly "
+        "breathy tone with all the sharp edges taken off. Medium pitch, quiet and "
+        "unhurried, speaking slowly and clearly with little pauses. Happy and calm, "
+        "never shrill."
     )
     qwen3_language: str = "English"
     # Playback pace. 1.0 = as synthesised. Pitch is preserved (phase vocoder), so

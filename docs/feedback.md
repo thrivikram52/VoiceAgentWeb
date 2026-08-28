@@ -61,6 +61,21 @@ before: the lab generated at bf16 and full speed while the app shipped 8-bit at
 Play them without naming them. Whatever he picks goes into
 `config.qwen3_voice_instruct`.
 
+**Softened, shipped.** `qwen3_voice_instruct` no longer says "Very high pitched"
+— that phrase was the sharpness. Live now is voicelab's **`chuchu_s2`**: warm,
+rounded, slightly breathy, medium pitch. Three levels exist so this is a dial and
+not a guess:
+
+| | |
+|---|---|
+| `chuchu_s1` | a nudge softer, keeps more of the excitable edge |
+| `chuchu_s2` | **shipped** |
+| `chuchu_s3` | hushed and breathy; past this he stops sounding like a squirrel |
+
+Regenerate: `voice_test.py --only chuchu_s1,chuchu_s2,chuchu_s3 --short --speed 0.85`.
+Changing between them is a `config.py` edit plus `POST /api/reload` — no restart,
+no model reload. The Indian-accent candidates (A–F) are still unjudged.
+
 ### 4. "No voice from bot" — *fixed, and the cause is worth knowing*
 
 Reported the same evening. ChuChu was completely silent.
