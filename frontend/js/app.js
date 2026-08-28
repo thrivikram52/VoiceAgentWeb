@@ -28,6 +28,8 @@ socket.onConnectionChange = (connected) => {
 socket.onStateChange = (state) => {
     stateEl.textContent = state;
     stateEl.className = `state-indicator ${state.toLowerCase()}`;
+    // Drives the squirrel: hop when idle, still and wide-eyed when listening.
+    document.body.dataset.state = state.toLowerCase();
 };
 
 socket.onTranscript = (role, text, final) => {
@@ -146,7 +148,6 @@ micBtn.addEventListener("click", async () => {
         try {
             await audio.startMic();
             socket.connect();
-            micBtn.textContent = "Stop";
             micBtn.classList.add("active");
             ttsModelSelect.disabled = true;
             isActive = true;
@@ -157,7 +158,6 @@ micBtn.addEventListener("click", async () => {
     } else {
         audio.stopMic();
         socket.disconnect();
-        micBtn.textContent = "Start";
         micBtn.classList.remove("active");
         ttsModelSelect.disabled = false;
         isActive = false;

@@ -15,7 +15,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="ChuChu">
-    <meta name="theme-color" content="#0e122b">
+    <meta name="theme-color" content="#0F2A1D">
     <link rel="apple-touch-icon" href="/icons/icon-180.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 
@@ -23,17 +23,29 @@
 </head>
 <body>
     <div class="container">
-        <header>
-            <h1>ChuChu</h1>
-            <span id="status" class="status offline">Offline</span>
-        </header>
+        <!-- Nothing here needs reading. The squirrel is the whole interface:
+             he hops when idle, holds still while listening, and leans in when
+             he talks. The caption is for a grown-up glancing over. -->
+        <main class="stage">
+            <button id="mic-btn" class="chu" aria-label="Talk to ChuChu">
+                <span class="chu-face">🐿️</span>
+                <span class="chu-hint">tap to talk</span>
+            </button>
 
-        <div id="conversation" class="conversation"></div>
+            <div id="conversation" class="caption" aria-live="polite"></div>
 
-        <div class="controls">
-            <div id="state-indicator" class="state-indicator">IDLE</div>
-            <div class="tts-selector">
-                <label for="tts-model">TTS Model</label>
+            <div id="audio-level" class="level"><div id="audio-level-bar"></div></div>
+        </main>
+
+        <!-- Parent controls. Deliberately small, grey and closed: he will not
+             read the word "settings", and the gear is a convention he does not
+             have yet. -->
+        <details class="parent">
+            <summary aria-label="Grown-up settings">⚙</summary>
+            <div class="parent-body">
+                <span id="status" class="status offline">Offline</span>
+                <span id="state-indicator" class="state-indicator">IDLE</span>
+                <label for="tts-model">Voice</label>
                 <select id="tts-model">
                     <!-- Must match config.tts_engine. The client POSTs whatever is
                          selected here on start, so a mismatch silently overrides the
@@ -44,15 +56,9 @@
                 </select>
                 <span id="tts-status" class="tts-status"></span>
             </div>
-            <div id="audio-level" class="audio-level">
-                <div id="audio-level-bar" class="audio-level-bar"></div>
-            </div>
-            <button id="mic-btn" class="mic-btn">Start</button>
-        </div>
+        </details>
     </div>
 
-    <script src="/js/audio.js"></script>
-    <script src="/js/websocket.js"></script>
-    <script src="/js/app.js"></script>
+    <script type="module" src="/js/app.js"></script>
 </body>
 </html>
