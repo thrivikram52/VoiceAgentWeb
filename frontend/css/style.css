@@ -8,7 +8,7 @@ body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: #0a0a0a;
     color: #e0e0e0;
-    height: 100vh;
+    height: 100dvh;   /* dvh: vh is wrong under iOS browser chrome */
     display: flex;
     justify-content: center;
     align-items: center;
@@ -17,10 +17,20 @@ body {
 .container {
     width: 100%;
     max-width: 640px;
-    height: 100vh;
+    /* dvh, not vh: on iOS Safari vh ignores the browser chrome and the bottom of
+       the app ends up under the home indicator. */
+    height: 100dvh;
     display: flex;
     flex-direction: column;
-    padding: 1rem;
+    /* Installed to the home screen we declare black-translucent + viewport-fit=cover,
+       so the page renders UNDERNEATH the clock and battery. Without these insets the
+       header sits on top of them. calc() keeps the normal padding in browsers where
+       the inset is 0. */
+    padding:
+        calc(1rem + env(safe-area-inset-top))
+        calc(1rem + env(safe-area-inset-right))
+        calc(1rem + env(safe-area-inset-bottom))
+        calc(1rem + env(safe-area-inset-left));
 }
 
 header {

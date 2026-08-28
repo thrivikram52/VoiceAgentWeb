@@ -13,11 +13,25 @@ import pathlib
 logger = logging.getLogger(__name__)
 
 _EXTRACT_PROMPT = (
-    "From this chat with a 7-year-old, list up to 3 short durable facts about HIM "
-    "worth remembering next time (interests, people, things he is working on). "
-    "One per line, no bullets, no preamble. If there is nothing worth keeping, reply NONE."
+    "Below is a chat between a 7-year-old boy called Thrinetra and his imaginary "
+    "friend ChuChu, a talking squirrel.\n\n"
+    "List up to 3 short durable facts ABOUT THRINETRA that are worth remembering "
+    "next time — his interests, people in his life, things he is making or learning.\n\n"
+    "Rules:\n"
+    "- Only facts THRINETRA said about himself. Ignore everything ChuChu said.\n"
+    "- ChuChu is not real. Never record a fact about ChuChu, squirrels, or fireflies.\n"
+    "- Never record a fact about a name you are unsure of — speech recognition "
+    "mishears names constantly.\n"
+    "- Write each fact starting with 'Thrinetra'.\n"
+    "- One per line, no bullets, no preamble. If nothing is worth keeping, reply NONE."
 )
-_MAX_FACTS = 20
+# Kept deliberately small. Every fact rides in the system prompt on every turn,
+# so a long list is a permanent latency and quality tax.
+_MAX_FACTS = 12
+
+#: Anything mentioning the bot is a fact about the bot, not the child — that is
+#: how "Choo Choo likes trains" ended up stored as something about Thrinetra.
+_NOT_ABOUT_HIM = ("chuchu", "chu chu", "choo choo", "jugnu", "junwoo", "squirrel", "firefly")
 
 
 def log_turn(transcripts_dir: str, role: str, text: str) -> None:
@@ -57,7 +71,10 @@ async def remember(llm, memory_path: str, history: list[dict]) -> list[str]:
     """Ask the model what is worth keeping from this session, merge into memory.json."""
     if not history:
         return load_facts(memory_path)
-    convo = "\n".join(f"{m['role']}: {m['content']}" for m in history)
+    # Label the speakers by name. With bare "user:"/"assistant:" the model
+    # attributed ChuChu's own chatter to the child.
+    speaker = {"user": "Thrinetra", "assistant": "ChuChu"}
+    convo = "\n".join(f"{speaker.get(m['role'], m['role'])}: {m['content']}" for m in history)
     try:
         said = await llm.complete(f"{_EXTRACT_PROMPT}\n\n{convo}")
     except Exception as e:
@@ -69,6 +86,9 @@ async def remember(llm, memory_path: str, history: list[dict]) -> list[str]:
         for line in said.splitlines()
         if line.strip() and "NONE" not in line.upper()
     ]
+    # Belt to the prompt's braces: drop anything that is plainly about the bot.
+    # The prompt asks; this enforces, because a small model will slip.
+    new = [f for f in new if not any(w in f.lower() for w in _NOT_ABOUT_HIM)]
     facts = list(dict.fromkeys(load_facts(memory_path) + new))[-_MAX_FACTS:]
     try:
         pathlib.Path(memory_path).write_text(json.dumps({"facts": facts}, indent=2))

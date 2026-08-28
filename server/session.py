@@ -9,7 +9,7 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import memory
+from server import memory, topic
 from server.config import Config
 from server.llm import LLMClient
 from server.stt import SpeechToText
@@ -68,6 +68,13 @@ class SessionManager:
         if facts:
             self.llm.system_prompt += memory.facts_prompt(facts)
             logger.info(f"loaded {len(facts)} remembered facts")
+
+        # …and what the parent asked ChuChu to be curious about this week.
+        week = topic.current()
+        if week:
+            self.llm.system_prompt += topic.prompt_block()
+            topic.note_episode()
+            logger.info(f"weekly topic: {week['title']} (day {week['day']})")
 
     async def finish(self) -> None:
         """Called when the connection closes: distil this session into memory.json."""
