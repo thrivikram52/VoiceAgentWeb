@@ -59,6 +59,8 @@ on engineering.
 | `server/tts.py` | Piper / XTTS / Qwen3 engines, `_retime()` pacing |
 | `server/stt.py`, `server/vad.py` | whisper.cpp and Silero wrappers |
 | `server/memory.py` | Transcripts and durable facts |
+| `server/topic.py` | The week's topic, its 7-day arc, and the prompt block |
+| `server/review.py` | The week read back: counting, then judgement |
 | `server/config.py` | **Every tunable.** Prompt, voice, model, thresholds. |
 | `frontend/` | The PWA: mic capture, playback, barge-in, manifest, icon |
 | `start.sh` | Server + tunnel, verified from outside |
@@ -104,6 +106,24 @@ sent unconditionally rather than behind a per-model branch.
 **Auth is one ASGI middleware, not per-route checks.** `@app.middleware("http")`
 never sees WebSocket scope — see below.
 
+**Counting and judgement are separated everywhere they meet.** The digest counts
+minutes, sittings and questions in plain Python — exact, and a parent can trust
+it. Everything else (what he explained, whether he raised the topic himself, is
+anything worrying) is a local model reading the week, shown below a line that
+says so. The transcript is the record; the model is a hint.
+
+**The review uses a bigger model than the conversation does.** `review_model`
+defaults to `qwen3:8b` while chat stays on `llama3.2:3b`. Latency is what forces
+the small model in conversation, and the review runs once a week with nobody
+waiting — so the one constraint that shapes every other model choice here simply
+does not apply. It matters: `llama3.2:3b` invented safety flags.
+
+**The review's attribution is enforced in code, not asked for in the prompt.**
+`_by_speaker()` drops any "he explained" quote the child did not actually say and
+any "mission" that was actually his own line. Attribution across a long
+two-speaker transcript is beyond a small model however the prompt is worded, and
+a quote on the wrong speaker does not add noise — it inverts the meaning.
+
 ## Bugs that cost real time — do not re-discover these
 
 1. **Auth middleware missed the WebSocket.** `@app.middleware("http")` only sees
@@ -129,6 +149,21 @@ never sees WebSocket scope — see below.
    ngrok account; the CLI authtoken must be that same account or the tunnel dies with
    `ERR_NGROK_320`. Currently both are `thrivikram52@gmail.com`.
 
+6. **Restarting too fast makes the tunnel 404.** The old agent holds the reserved
+   domain for a few seconds after it is killed, and in that window ngrok answers
+   the domain itself with a 404 — so `start.sh`'s outside check failed and took
+   the server down with it. `start.sh` now retries three times before giving up.
+
+7. **The review model quoted ChuChu as if it were the child.** Asked what
+   Thrinetra explained, `qwen3:8b` returned ChuChu's lines, every run, whatever
+   the prompt said. `_by_speaker()` enforces it instead. Locked by
+   `tests/test_review.py`.
+
+8. **A prompt's own example came back as the answer.** The safety prompt once
+   contained a quotable sentence as an illustration of what counts; the model put
+   that exact sentence in its output as if it had found it in the transcript.
+   Describe the bar, never give a quotable example.
+
 The common thread: **each component was correct; the seam between components was
 not.** Hence `tools/smoke_talk.py`, which pushes real audio at the running server and
 asserts a complete, uninterrupted reply. It would have caught 1, 2 and 3. Run it
@@ -140,8 +175,13 @@ after any pipeline change.
 ./start.sh                                    # server + tunnel, verified
 curl -X POST "localhost:8080/api/reload?k=$(cat .jugnu-token)"   # after editing config.py
 .venv/bin/python tools/smoke_talk.py /tmp/q.wav                  # prove the pipeline
-.venv/bin/python -m pytest -q                                    # 36 tests
+.venv/bin/python -m pytest -q                                    # 48 tests
+.venv/bin/python -m server.review                                # the week, as JSON
 ```
+
+The parent digest is `/parent?k=…`, same token as everything else. It is one
+`GET /api/review` (cached per day; `?refresh=true` rebuilds) plus `GET/POST
+/api/topics` for next week's pick. A cold review costs ~15s of local LLM.
 
 **`ACCESS_TOKEN` must be set or the auth gate silently turns off.** `start.sh`
 handles it; a manual `python -m server.main` does not.

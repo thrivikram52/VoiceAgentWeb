@@ -1,15 +1,17 @@
 """FastAPI server — WebSocket endpoint and static file serving."""
 
 import asyncio
+import datetime
 import json
 import logging
 import secrets
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
+from server import review, topic
 from server.config import Config
 from server.llm import LLMClient
 from server.session import SessionManager
@@ -252,6 +254,53 @@ async def reload_config():
         "voice": config.qwen3_voice_instruct[:80],
         "note": "voice+speed live now; prompt and model apply to the next session",
     })
+
+
+#: The review costs ~15s of local LLM. A parent reloads the page; the week does
+#: not change while they do. Keyed by the window so a new day rebuilds by itself.
+_review_cache: dict[str, dict] = {}
+
+
+@app.get("/parent")
+async def parent_page():
+    """Registered before the StaticFiles mount so this path wins over /parent.html."""
+    return FileResponse("frontend/parent.html")
+
+
+@app.get("/api/review")
+async def weekly_review(refresh: bool = False):
+    """The week, read back. See server/review.py for what is counted vs judged."""
+    key = datetime.date.today().isoformat()
+    if refresh or key not in _review_cache:
+        # Not config.ollama_model: that one is chosen for latency in conversation,
+        # and it hallucinated safety flags when asked to read a week.
+        judge = LLMClient(model=config.review_model, base_url=config.ollama_base_url)
+        _review_cache.clear()
+        _review_cache[key] = await review.build(judge, config.transcripts_dir)
+    return JSONResponse(_review_cache[key])
+
+
+@app.get("/api/topics")
+async def list_topics():
+    """The catalogue plus what is running now, for the picker."""
+    return JSONResponse({
+        "current": topic.current(),
+        "catalogue": [
+            {"key": key, "title": title, "why": why}
+            for key, (title, why) in topic.CATALOGUE.items()
+        ],
+    })
+
+
+@app.post("/api/topics")
+async def choose_topic(request: Request):
+    """Set the week's topic. Resets the 7-day arc to day 1, by design."""
+    data = await request.json()
+    try:
+        topic.set_topic(data.get("key", ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return JSONResponse({"current": topic.current()})
 
 
 @app.websocket("/ws")

@@ -195,6 +195,7 @@ body[data-state="speaking"]  .chu    { animation: lean 1.5s ease-in-out infinite
     padding: .3rem .45rem;
     font-size: .74rem;
 }
+.parent-link { color: var(--mango); text-decoration: none; font-size: .74rem; }
 .status { padding: .15rem .5rem; border-radius: 999px; font-size: .7rem; }
 .status.online  { background: rgba(78, 124, 89, .3);  color: #9fe0b0; }
 .status.offline { background: rgba(196, 85, 59, .25); color: #f0a692; }

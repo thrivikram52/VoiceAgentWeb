@@ -63,9 +63,14 @@ class Config:
         "Never break character or mention being an AI, a model, or a computer program."
     )
 
-    # Parent-facing records (see server/memory.py)
+    # Parent-facing records (see server/memory.py, server/review.py)
     transcripts_dir: str = "transcripts"
     memory_path: str = "memory.json"
+    # The weekly review runs once a week with nobody waiting, so the one latency
+    # constraint that shapes every other model choice here does not apply. Use the
+    # best model on the machine: llama3.2:3b hallucinated safety flags outright,
+    # which is the worst possible thing for this particular job to get wrong.
+    review_model: str = os.environ.get("REVIEW_MODEL", "qwen3:8b")
 
     # Audio
     sample_rate: int = 16000

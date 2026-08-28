@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ChuChu — the week</title>
+    <meta name="theme-color" content="#0F2A1D">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="stylesheet" href="/css/parent.css">
+</head>
+<body>
+    <main class="sheet">
+        <header class="masthead">
+            <div>
+                <h1>The week with ChuChu</h1>
+                <p id="dates" class="dek">loading…</p>
+            </div>
+            <button id="refresh" class="ghost" title="Read the week again">↻</button>
+        </header>
+
+        <!-- The headline is not minutes. Minutes measure how long he was on a
+             screen; carrying a subject away from the screen and back is the only
+             cheap signal that any of it landed. -->
+        <section class="headline">
+            <p class="huge" id="mentions">–</p>
+            <p class="huge-label">times he brought <span id="topic-title">the topic</span>
+               up himself</p>
+        </section>
+
+        <section class="counts" id="counts"></section>
+
+        <section class="card">
+            <h2>Time, by day</h2>
+            <div class="days" id="days"></div>
+        </section>
+
+        <!-- Everything below the line is a small local model reading the week.
+             It is a hint. Saying so is the difference between a useful digest and
+             a misleading one. -->
+        <p class="provenance">Below this line: read by a local model, and sometimes
+           wrong. The transcript in <code>transcripts/</code> is the record.</p>
+
+        <section class="card" id="flags-card">
+            <h2>Worth a look</h2>
+            <ul id="flags" class="list"></ul>
+        </section>
+
+        <section class="card">
+            <h2>He explained</h2>
+            <ul id="explained" class="list quotes"></ul>
+        </section>
+
+        <section class="card">
+            <h2>He asked</h2>
+            <ul id="questions" class="list quotes"></ul>
+        </section>
+
+        <section class="card">
+            <h2>Missions ChuChu set</h2>
+            <ul id="missions" class="list"></ul>
+        </section>
+
+        <section class="card">
+            <h2>Next week</h2>
+            <p class="note">Picking a topic restarts the seven-day arc from day one.</p>
+            <div class="picker" id="picker"></div>
+        </section>
+    </main>
+
+    <script src="/js/parent.js"></script>
+</body>
+</html>

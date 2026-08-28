@@ -138,17 +138,23 @@ class LLMClient:
         if spoken < self.max_sentences and (text := speakable(buffer)):
             yield text
 
-    async def complete(self, prompt: str) -> str:
-        """One-shot completion with no history and no system prompt (used by memory)."""
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            resp = await client.post(
-                f"{self.base_url}/api/chat",
-                json={
-                    "model": self.model,
-                    "stream": False,
-                    "messages": [{"role": "user", "content": prompt}],
-                },
-            )
+    async def complete(self, prompt: str, json_mode: bool = False) -> str:
+        """One-shot completion with no history and no system prompt.
+
+        json_mode constrains sampling to valid JSON at the Ollama level, which is
+        worth far more than any amount of asking nicely in the prompt — a 3B model
+        will otherwise wrap its object in prose and the parse fails.
+        """
+        payload = {
+            "model": self.model,
+            "stream": False,
+            "think": False,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if json_mode:
+            payload["format"] = "json"
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(f"{self.base_url}/api/chat", json=payload)
             resp.raise_for_status()
             return strip_thinking(resp.json()["message"]["content"]).strip()
 

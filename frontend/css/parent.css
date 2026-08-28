@@ -1,0 +1,182 @@
+/* The parent digest. Same garden as the kid's screen, but this page is read,
+   not played with: quieter ground, real hierarchy, numbers that line up. */
+
+:root {
+    --leaf: #0F2A1D;
+    --leaf-2: #17392A;
+    --leaf-3: #214C36;
+    --mango: #F2A93B;
+    --brick: #C4553B;
+    --sand: #F1E7D3;
+    --dim: #93A896;
+    --display: 'Chalkboard SE', 'Marker Felt', 'Bradley Hand', cursive;
+    --body: 'Avenir Next', 'Futura', 'Gill Sans', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: var(--body);
+    background: var(--leaf);
+    color: var(--sand);
+    line-height: 1.5;
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem
+             calc(2rem + env(safe-area-inset-bottom, 0px));
+    -webkit-text-size-adjust: 100%;
+}
+
+.sheet {
+    max-width: 46rem;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.masthead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: .4rem;
+}
+h1 { font-family: var(--display); font-size: 1.6rem; font-weight: 400; }
+.dek { color: var(--dim); font-size: .85rem; font-variant-numeric: tabular-nums; }
+
+.ghost {
+    background: none;
+    border: 1px solid rgba(241, 231, 211, .2);
+    color: var(--dim);
+    border-radius: 10px;
+    font-size: 1.1rem;
+    padding: .25rem .6rem;
+    cursor: pointer;
+}
+.ghost:active { background: var(--leaf-2); }
+.ghost[disabled] { opacity: .4; }
+
+/* ---------- headline ---------- */
+
+.headline {
+    background: linear-gradient(160deg, var(--leaf-3), var(--leaf-2));
+    border-radius: 18px;
+    padding: 1.6rem 1.2rem;
+    text-align: center;
+}
+.huge {
+    font-family: var(--display);
+    font-size: clamp(3.4rem, 18vw, 5.5rem);
+    line-height: 1;
+    color: var(--mango);
+    font-variant-numeric: tabular-nums;
+}
+.huge-label { color: var(--sand); font-size: .95rem; margin-top: .4rem; }
+
+/* ---------- counted ---------- */
+
+.counts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    gap: .5rem;
+}
+.count {
+    background: var(--leaf-2);
+    border-radius: 14px;
+    padding: .8rem .6rem;
+    text-align: center;
+}
+.count b {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+.count span { font-size: .7rem; color: var(--dim); letter-spacing: .04em; }
+
+/* ---------- cards ---------- */
+
+.card {
+    background: var(--leaf-2);
+    border-radius: 16px;
+    padding: 1rem;
+}
+.card h2 {
+    font-size: .74rem;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: .7rem;
+}
+.note { font-size: .78rem; color: var(--dim); margin-bottom: .7rem; }
+
+.provenance {
+    font-size: .74rem;
+    color: var(--dim);
+    border-top: 1px solid rgba(241, 231, 211, .12);
+    padding-top: .9rem;
+    margin-top: .4rem;
+}
+.provenance code { font-size: .72rem; color: var(--sand); }
+
+.list { list-style: none; display: flex; flex-direction: column; gap: .5rem; }
+.list li { font-size: .92rem; }
+.quotes li {
+    font-family: var(--display);
+    border-left: 2px solid rgba(242, 169, 59, .45);
+    padding-left: .7rem;
+}
+/* An empty state must not inherit the accent of the thing it says isn't there —
+   a grey "Nothing this week" behind a red bar reads as a warning at a glance. */
+.list .empty {
+    color: var(--dim);
+    font-style: italic;
+    font-size: .85rem;
+    border-left: 0;
+    padding-left: 0;
+    font-family: var(--body);
+}
+
+/* A flag is the one thing on this page that should interrupt a skim. */
+#flags-card.has-flags { background: rgba(196, 85, 59, .16); }
+#flags li { border-left: 3px solid var(--brick); padding-left: .7rem; }
+
+/* ---------- days ---------- */
+
+.days { display: flex; align-items: flex-end; gap: .4rem; height: 5.5rem; }
+.day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.day .bar {
+    width: 100%;
+    background: var(--mango);
+    border-radius: 4px 4px 0 0;
+    min-height: 2px;
+    opacity: .85;
+}
+.day.quiet .bar { background: rgba(241, 231, 211, .16); }
+.day .tick { font-size: .62rem; color: var(--dim); }
+
+/* ---------- topic picker ---------- */
+
+.picker { display: flex; flex-direction: column; gap: .4rem; }
+.topic {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    text-align: left;
+    background: var(--leaf-3);
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: var(--sand);
+    padding: .6rem .8rem;
+    font: inherit;
+    font-size: .9rem;
+    cursor: pointer;
+}
+.topic small { color: var(--dim); font-size: .74rem; }
+.topic[aria-pressed="true"] { border-color: var(--mango); }
+.topic[aria-pressed="true"]::after {
+    content: "running this week";
+    color: var(--mango);
+    font-size: .68rem;
+    letter-spacing: .06em;
+}

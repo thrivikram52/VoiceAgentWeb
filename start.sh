@@ -34,9 +34,16 @@ NGROK_PID=$!
 sleep 8
 
 # Prove it from the outside, not just locally: a tunnel that started is not the
-# same as a tunnel that works.
-code=$(curl -s -m 12 -o /dev/null -w '%{http_code}' \
-       -H 'ngrok-skip-browser-warning: 1' "https://$DOMAIN/?k=$TOKEN")
+# same as a tunnel that works. Retried, because a previous agent holding the
+# reserved domain takes a few seconds to let go — restart too quickly and the
+# domain answers 404 from ngrok itself while the new agent waits its turn.
+for attempt in 1 2 3; do
+  code=$(curl -s -m 12 -o /dev/null -w '%{http_code}' \
+         -H 'ngrok-skip-browser-warning: 1' "https://$DOMAIN/?k=$TOKEN")
+  [ "$code" = "200" ] && break
+  echo "tunnel not serving yet (HTTP $code), retrying…"
+  sleep 8
+done
 if [ "$code" != "200" ]; then
   echo "tunnel not serving (HTTP $code) — see /tmp/ngrok.log"; exit 1
 fi
