@@ -62,6 +62,8 @@ on engineering.
 | `server/topic.py` | The week's topic, its 7-day arc, and the prompt block |
 | `server/review.py` | The week read back: counting, then judgement |
 | `server/breaks.py` | The play clock, and ChuChu's own goodbye after 10 minutes |
+| `server/story.py` | The story machine: written beats, the retell, the moral |
+| `server/praise.py` | Noticing a good answer so the screen can celebrate it |
 | `server/config.py` | **Every tunable.** Prompt, voice, model, thresholds. |
 | `frontend/` | The PWA: mic capture, playback, barge-in, manifest, icon |
 | `start.sh` | Server + tunnel, verified from outside |
@@ -118,6 +120,16 @@ defaults to `qwen3:8b` while chat stays on `llama3.2:3b`. Latency is what forces
 the small model in conversation, and the review runs once a week with nobody
 waiting — so the one constraint that shapes every other model choice here simply
 does not apply. It matters: `llama3.2:3b` invented safety flags.
+
+**A small model is never trusted with state, a plot, or a verdict.** Three
+features hit the same wall and all three were solved by taking the job away from
+it. The break nudge as an extra rule on the system prompt was ignored every time
+(it became a separate one-shot prompt). Story beats told "in your own words"
+produced a pond the crow could drink from, a bamboo stick and a narrator called
+Thaddeus (the beats are now spoken verbatim). Asked whether a child's guess was
+right, it congratulated a wrong one (nothing judges now — the next beat reveals
+the answer a sentence later). The model does what only it can do: react to
+whatever the child just said, live. Everything else is data or a counter.
 
 **The review's attribution is enforced in code, not asked for in the prompt.**
 `_by_speaker()` drops any "he explained" quote the child did not actually say and
@@ -177,7 +189,14 @@ a quote on the wrong speaker does not add noise — it inverts the meaning.
     Needs `crossorigin="use-credentials"`. Same trap for any sub-resource the
     browser fetches on its own behalf rather than the page's.
 
-11. **The mic button disabled itself on disconnect.** `micBtn.disabled = !connected`
+11. **Two clients at once killed the whole server.** whisper.cpp is not
+    thread-safe and `SpeechToText` is one shared instance called from executor
+    threads. A second client connecting mid-turn aborted the process outright —
+    `GGML_ASSERT(!sched->is_alloc) failed` — taking every session down, not just
+    the two that collided. On a family Mac, two clients is a phone and a laptop.
+    Both STT and TTS now hold a lock. Locked by `tests/test_concurrency.py`.
+
+12. **The mic button disabled itself on disconnect.** `micBtn.disabled = !connected`
     meant one tap to stop — or any dropped socket — left a button that could never
     be tapped again without a page reload. The control that *starts* a session must
     never be gated on the session being live.

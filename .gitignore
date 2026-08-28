@@ -10,3 +10,4 @@ models/
 # because they were before and their history is occasionally useful; this one is
 # a clock and its diffs are pure noise.
 playtime.json
+stories.json

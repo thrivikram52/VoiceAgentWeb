@@ -3,6 +3,7 @@
 import io
 import logging
 import subprocess
+import threading
 import wave
 from collections.abc import Generator
 from pathlib import Path
@@ -38,6 +39,11 @@ class TextToSpeech:
     ):
         self._engine = engine
         self._speed = speed
+        # Same hazard as SpeechToText: one instance, shared by every session,
+        # driven from executor threads. MLX and the ONNX runtimes underneath are
+        # not built for two callers at once. STT proved it by killing the
+        # process; there is no reason to let TTS prove it too.
+        self._lock = threading.Lock()
 
         if engine == "xtts":
             self._init_xtts(xtts_model_name, xtts_voice_sample, xtts_language)
@@ -96,12 +102,13 @@ class TextToSpeech:
         if not text or not text.strip():
             return None
 
-        if self._engine == "xtts":
-            audio, sr = self._synthesize_xtts(text)
-        elif self._engine == "qwen3":
-            audio, sr = self._synthesize_qwen3(text)
-        else:
-            audio, sr = self._synthesize_piper(text)
+        with self._lock:
+            if self._engine == "xtts":
+                audio, sr = self._synthesize_xtts(text)
+            elif self._engine == "qwen3":
+                audio, sr = self._synthesize_qwen3(text)
+            else:
+                audio, sr = self._synthesize_piper(text)
         return self._retime(audio), sr
 
     def _retime(self, audio: np.ndarray) -> np.ndarray:
@@ -177,13 +184,16 @@ class TextToSpeech:
                 yield result
             return
 
-        for result in self._qwen3_model.generate_voice_design(
-            text=text,
-            language=self._qwen3_language,
-            instruct=self._qwen3_instruct,
-            stream=True,
-            streaming_interval=interval,
-        ):
-            float_array = np.array(result.audio, dtype=np.float32)
-            audio = np.clip(float_array * 32767, -32768, 32767).astype(np.int16)
-            yield self._retime(audio), self.sample_rate
+        # Held for the whole generation, not per chunk: the model is stateful
+        # while streaming, so a second caller interleaving would corrupt both.
+        with self._lock:
+            for result in self._qwen3_model.generate_voice_design(
+                text=text,
+                language=self._qwen3_language,
+                instruct=self._qwen3_instruct,
+                stream=True,
+                streaming_interval=interval,
+            ):
+                float_array = np.array(result.audio, dtype=np.float32)
+                audio = np.clip(float_array * 32767, -32768, 32767).astype(np.int16)
+                yield self._retime(audio), self.sample_rate

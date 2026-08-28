@@ -162,6 +162,17 @@ class LLMClient:
     def history(self) -> list[dict[str, str]]:
         return list(self._history)
 
+    def remember_turn(self, user_message: str, assistant_message: str) -> None:
+        """Record a turn this client did not generate.
+
+        Story mode speaks written-down lines rather than model output, but the
+        conversation still has to make sense afterwards — both to the model on
+        the next turn and to the memory pass at the end of the session.
+        """
+        self._history.append({"role": "user", "content": user_message})
+        self._history.append({"role": "assistant", "content": assistant_message})
+        self._trim_history()
+
     def save_assistant_response(self, text: str) -> None:
         """Save the assistant's response to history.
 

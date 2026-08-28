@@ -9,7 +9,7 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import breaks, memory, praise, topic
+from server import breaks, memory, praise, story, topic
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -62,6 +62,7 @@ class SessionManager:
         self._post_interrupt_cooldown = 0.0
         self._last_speak_end = 0.0  # when bot last stopped speaking
         self._audio_sent_this_turn = False
+        self._story: story.Story | None = None
 
         # Carry what we learned about him into this session's system prompt.
         facts = memory.load_facts(config.memory_path)
@@ -230,6 +231,46 @@ class SessionManager:
 
         await producer
 
+    async def _story_turn(self, said: str) -> list[str] | None:
+        """This turn's sentences if a story is running, else None.
+
+        Starting one is his call, never ours — a story he did not ask for is a
+        lesson with a squirrel on it.
+
+        Two pieces, in order: an answer to whatever he just interrupted with
+        (generated, because it has to be), then the next line of the story
+        (written down, because it must not drift). Both, every turn — that is
+        what makes a digression harmless rather than something to recover from.
+        """
+        just_started = False
+        if self._story is None and story.wants_story(said):
+            week = topic.current()
+            self._story = story.Story(story.pick(week["key"] if week else None))
+            just_started = True
+            logger.info(f"story: {self._story.title}")
+
+        if self._story is None:
+            return None
+
+        said_back = []
+        # Two turns need no separate reply: the one where he asked for a story
+        # (the story is the reply), and any turn where he is retelling (the next
+        # thing he hears must be about what he just remembered, not a reply to it).
+        if (story.deserves_reply(said)
+                and not just_started
+                and not self._story.expects_retell):
+            reply = speakable(await self.llm.complete(
+                story.answer_prompt(said, self._story.last_line,
+                                    self._story.coming_next)
+            ))
+            if reply:
+                said_back.append(reply)
+
+        said_back.append(self._story.step(said))
+        if not self._story.active:
+            self._story = None          # finished; the next ask starts a new one
+        return said_back
+
     async def _speak(self, text: str, is_first: bool) -> None:
         """One sentence out to the client, whichever engine is loaded.
 
@@ -275,30 +316,52 @@ class SessionManager:
             await self._send_state(SessionState.SPEAKING)
 
             is_first_sentence = True
+
+            # A story, if one is running, bypasses the chat model entirely for
+            # the narration — see server/story.py for why it is written down.
+            told = await self._story_turn(result.text)
+            for line in told or []:
+                if self._interrupt_event.is_set():
+                    break
+                full_response.append(line)
+                await self._send_transcript(
+                    "assistant", " ".join(full_response), final=False
+                )
+                await self._speak(line, is_first_sentence)
+                is_first_sentence = False
+            if told:
+                # Keep the conversation coherent for memory and for whatever he
+                # says next, even though chat() never ran this turn.
+                self.llm.remember_turn(result.text, " ".join(told))
+
             # Ten minutes in, ChuChu winds it up himself and sends him outside.
             # Checked before the reply, spoken after it: answering what he just
             # said and *then* leaving is a friend going home. Cutting him off
             # mid-sentence to announce a break is the thing we are replacing.
             time_to_go = breaks.tick(self.config)["nudge"]
 
-            async for sentence in self.llm.chat(result.text):
-                if self._interrupt_event.is_set():
-                    break
+            # Skipped during a story: ChuChu has already said his piece above, and
+            # a second free-form reply on top would talk over the story he is in
+            # the middle of telling.
+            if not told:
+                async for sentence in self.llm.chat(result.text):
+                    if self._interrupt_event.is_set():
+                        break
 
-                if is_first_sentence:
-                    llm_ms = round((time.monotonic() - t0) * 1000) - stt_ms
+                    if is_first_sentence:
+                        llm_ms = round((time.monotonic() - t0) * 1000) - stt_ms
 
-                full_response.append(sentence)
-                await self._send_transcript(
-                    "assistant", " ".join(full_response), final=False
-                )
+                    full_response.append(sentence)
+                    await self._send_transcript(
+                        "assistant", " ".join(full_response), final=False
+                    )
 
-                # TTS for this sentence
-                t_tts = time.monotonic()
-                await self._speak(sentence, is_first_sentence)
-                if is_first_sentence:
-                    tts_ms = round((time.monotonic() - t_tts) * 1000)
-                is_first_sentence = False
+                    # TTS for this sentence
+                    t_tts = time.monotonic()
+                    await self._speak(sentence, is_first_sentence)
+                    if is_first_sentence:
+                        tts_ms = round((time.monotonic() - t_tts) * 1000)
+                    is_first_sentence = False
 
             if time_to_go and not self._interrupt_event.is_set():
                 week = topic.current()
@@ -313,8 +376,9 @@ class SessionManager:
                     await self._speak(goodbye, is_first_sentence)
                     is_first_sentence = False
 
-            # Save response to history
-            if full_response:
+            # Save response to history. During a story the turn is already in
+            # history via remember_turn(), so saving again would duplicate it.
+            if full_response and not told:
                 self.llm.save_assistant_response(" ".join(full_response))
 
             if not self._interrupt_event.is_set():
