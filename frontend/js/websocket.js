@@ -10,6 +10,7 @@ class VoiceWebSocket {
         this.onInterrupt = null;     // () => void
         this.onTTSAudio = null;      // (ArrayBuffer) => void
         this.onConnectionChange = null; // (connected: boolean) => void
+        this.onPraise = null;        // () => void — he said something good
         this.onTTSConfig = null;     // (sampleRate: number) => void
         this.onError = null;         // (message: string) => void
         this.onTiming = null;        // (stt_ms, llm_ms, tts_ms) => void
@@ -52,6 +53,9 @@ class VoiceWebSocket {
                     break;
                 case "interrupt":
                     if (this.onInterrupt) this.onInterrupt();
+                    break;
+                case "praise":
+                    if (this.onPraise) this.onPraise();
                     break;
                 case "tts_config":
                     if (this.onTTSConfig) this.onTTSConfig(msg.sampleRate);

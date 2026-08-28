@@ -6,3 +6,7 @@ __pycache__/
 models/
 .env
 .jugnu-token
+# Runtime state, written every turn. memory.json and topic.json are tracked
+# because they were before and their history is occasionally useful; this one is
+# a clock and its diffs are pure noise.
+playtime.json

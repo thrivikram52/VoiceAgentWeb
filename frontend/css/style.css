@@ -158,6 +158,26 @@ body[data-state="speaking"]  .chu    { animation: lean 1.5s ease-in-out infinite
                                        box-shadow: 0 0 0 3px var(--mango-soft),
                                                    0 0 80px 22px rgba(242,169,59,.22); }
 
+/* ---------- "you got that right" ---------- */
+
+/* Hearts and thumbs rising off the squirrel when he explains something well.
+   Nothing is counted and nothing is kept: it happens, it is lovely, it is gone.
+   The stage is the positioning context so they rise past ChuChu himself. */
+.stage { position: relative; }
+
+.cheer {
+    position: absolute;
+    bottom: 32%;
+    pointer-events: none;
+    animation: cheer 1.9s ease-out forwards;
+    will-change: transform, opacity;
+}
+@keyframes cheer {
+    0%   { transform: translateY(0) scale(.4) rotate(-8deg); opacity: 0; }
+    18%  { transform: translateY(-18px) scale(1.15) rotate(4deg); opacity: 1; }
+    100% { transform: translateY(-180px) scale(.85) rotate(-6deg); opacity: 0; }
+}
+
 /* ---------- caption ---------- */
 
 /* app.js appends every turn here, which would build a chat log. A 7-year-old

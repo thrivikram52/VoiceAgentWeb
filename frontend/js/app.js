@@ -26,6 +26,7 @@ const statusEl = document.getElementById("status");
 const stateEl = document.getElementById("state-indicator");
 const convoEl = document.getElementById("conversation");
 const levelBar = document.getElementById("audio-level-bar");
+const stageEl = document.querySelector(".stage");
 
 let isActive = false;
 let currentAssistantEl = null;
@@ -80,6 +81,36 @@ socket.onInterrupt = () => {
 
 socket.onTTSConfig = (sampleRate) => {
     audio.setPlaybackSampleRate(sampleRate);
+};
+
+// He said something good and ChuChu was delighted by it. Hearts and thumbs come
+// up around the squirrel and float away — no score, no total, nothing saved. The
+// moment a child is playing for a counter he has stopped playing for the thing
+// the counter measures, which is why this vanishes in two seconds.
+const CHEERS = ["❤️", "👍", "⭐", "🎉", "💛", "✨"];
+
+socket.onPraise = () => {
+    micBtn.classList.remove("pounce");
+    void micBtn.offsetWidth;
+    micBtn.classList.add("pounce");            // he bounces too
+
+    for (let i = 0; i < 8; i++) {
+        const cheer = document.createElement("span");
+        cheer.className = "cheer";
+        cheer.textContent = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+        // Spread across the squirrel and stagger the launch, so it reads as a
+        // burst of feeling rather than a progress bar filling.
+        cheer.style.left = `${10 + Math.random() * 80}%`;
+        cheer.style.animationDelay = `${Math.random() * 0.4}s`;
+        cheer.style.fontSize = `${1.4 + Math.random() * 1.2}rem`;
+        stageEl.append(cheer);
+        // Both, because animationend is not guaranteed: CSS animations do not
+        // advance while the tab is hidden, so a child who locks the phone
+        // mid-cheer comes back to a pile of emoji that never leaves. The timer
+        // covers reduced-motion too, where the animation never runs at all.
+        cheer.addEventListener("animationend", () => cheer.remove());
+        setTimeout(() => cheer.remove(), 2600);
+    }
 };
 
 socket.onError = (msg) => {

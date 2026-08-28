@@ -9,9 +9,9 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import memory, topic
+from server import breaks, memory, praise, topic
 from server.config import Config
-from server.llm import LLMClient
+from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
 from server.tts import TextToSpeech
 from server.vad import VoiceActivityDetector
@@ -230,6 +230,26 @@ class SessionManager:
 
         await producer
 
+    async def _speak(self, text: str, is_first: bool) -> None:
+        """One sentence out to the client, whichever engine is loaded.
+
+        Single path on purpose: the reply and the goodbye both come through here,
+        so the sentence gap, the interrupt check and the streaming/non-streaming
+        branch cannot drift apart between them.
+        """
+        if self.tts.supports_streaming:
+            await self._stream_tts(text, is_first)
+            return
+
+        result = await asyncio.to_thread(self.tts.synthesize, text)
+        if result is None or self._interrupt_event.is_set():
+            return
+        audio_data, sr = result
+        if not is_first:
+            gap = np.zeros(int(sr * _SENTENCE_GAP_MS / 1000), dtype=np.int16)
+            audio_data = np.concatenate([gap, audio_data])
+        await self._send_audio(audio_data.tobytes())
+
     async def _run_pipeline(self, audio: np.ndarray) -> None:
         """Run STT -> LLM -> TTS pipeline for a complete audio segment."""
         full_response: list[str] = []
@@ -255,6 +275,11 @@ class SessionManager:
             await self._send_state(SessionState.SPEAKING)
 
             is_first_sentence = True
+            # Ten minutes in, ChuChu winds it up himself and sends him outside.
+            # Checked before the reply, spoken after it: answering what he just
+            # said and *then* leaving is a friend going home. Cutting him off
+            # mid-sentence to announce a break is the thing we are replacing.
+            time_to_go = breaks.tick(self.config)["nudge"]
 
             async for sentence in self.llm.chat(result.text):
                 if self._interrupt_event.is_set():
@@ -270,32 +295,23 @@ class SessionManager:
 
                 # TTS for this sentence
                 t_tts = time.monotonic()
+                await self._speak(sentence, is_first_sentence)
+                if is_first_sentence:
+                    tts_ms = round((time.monotonic() - t_tts) * 1000)
+                is_first_sentence = False
 
-                if self.tts.supports_streaming:
-                    await self._stream_tts(sentence, is_first_sentence)
-                    if is_first_sentence:
-                        tts_ms = round((time.monotonic() - t_tts) * 1000)
-                    is_first_sentence = False
-                else:
-                    tts_result = await asyncio.to_thread(
-                        self.tts.synthesize, sentence
+            if time_to_go and not self._interrupt_event.is_set():
+                week = topic.current()
+                goodbye = speakable(
+                    await breaks.farewell(self.llm, week["title"] if week else None)
+                )
+                if goodbye:
+                    full_response.append(goodbye)
+                    await self._send_transcript(
+                        "assistant", " ".join(full_response), final=False
                     )
-                    if is_first_sentence:
-                        tts_ms = round((time.monotonic() - t_tts) * 1000)
-
-                    if tts_result is not None and not self._interrupt_event.is_set():
-                        audio_data, sr = tts_result
-
-                        # Add silence gap between sentences for natural pacing
-                        if not is_first_sentence:
-                            gap_samples = int(sr * _SENTENCE_GAP_MS / 1000)
-                            silence = np.zeros(gap_samples, dtype=np.int16)
-                            audio_with_gap = np.concatenate([silence, audio_data])
-                            await self._send_audio(audio_with_gap.tobytes())
-                        else:
-                            await self._send_audio(audio_data.tobytes())
-
-                        is_first_sentence = False
+                    await self._speak(goodbye, is_first_sentence)
+                    is_first_sentence = False
 
             # Save response to history
             if full_response:
@@ -303,9 +319,13 @@ class SessionManager:
 
             if not self._interrupt_event.is_set():
                 if full_response:
-                    await self._send_transcript(
-                        "assistant", " ".join(full_response), final=True
-                    )
+                    reply = " ".join(full_response)
+                    await self._send_transcript("assistant", reply, final=True)
+                    # Sent after the reply is complete, so the hearts land while
+                    # ChuChu is still saying the delighted thing rather than
+                    # before he has said anything at all.
+                    if praise.earned(result.text, reply):
+                        await self.ws.send_json({"type": "praise"})
                     await self.ws.send_json({
                         "type": "timing",
                         "stt_ms": stt_ms,

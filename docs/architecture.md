@@ -61,6 +61,7 @@ on engineering.
 | `server/memory.py` | Transcripts and durable facts |
 | `server/topic.py` | The week's topic, its 7-day arc, and the prompt block |
 | `server/review.py` | The week read back: counting, then judgement |
+| `server/breaks.py` | The play clock, and ChuChu's own goodbye after 10 minutes |
 | `server/config.py` | **Every tunable.** Prompt, voice, model, thresholds. |
 | `frontend/` | The PWA: mic capture, playback, barge-in, manifest, icon |
 | `start.sh` | Server + tunnel, verified from outside |

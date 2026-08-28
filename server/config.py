@@ -63,6 +63,15 @@ class Config:
         "Never break character or mention being an AI, a model, or a computer program."
     )
 
+    # Sending him outside (see server/breaks.py)
+    # After this many minutes of continuous talking, ChuChu ends the conversation
+    # himself and gives him something to go and do. Not enforced — he can tap and
+    # start again — but the clock is on disk, so tapping does not reset it.
+    play_minutes: int = 10
+    # A gap this long counts as a real break: the stretch resets and he can be
+    # asked again later.
+    break_minutes: int = 10
+
     # Parent-facing records (see server/memory.py, server/review.py)
     transcripts_dir: str = "transcripts"
     memory_path: str = "memory.json"
