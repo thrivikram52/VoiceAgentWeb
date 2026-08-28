@@ -171,6 +171,57 @@ async def load_tts_endpoint(request: Request):
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
+@app.post("/api/reload")
+async def reload_config():
+    """Re-read config.py without reloading the models.
+
+    A full restart costs ~a minute reloading Whisper, the LLM and the TTS model —
+    none of which changed when you edited one line of Jugnu's prompt. This mutates
+    the existing Config *in place* (rather than rebinding it) so every object
+    already holding a reference — including live sessions — sees the new values.
+
+    Applies immediately: voice description, tts_speed, VAD/barge-in thresholds.
+    Applies to the next session: system_prompt, ollama_model (a live session keeps
+    the prompt it started with, by design — changing it mid-conversation would
+    make the transcript incoherent).
+    """
+    import dataclasses
+    import importlib
+
+    import server.config as config_module
+
+    try:
+        importlib.reload(config_module)
+        fresh = config_module.Config()
+    except Exception as e:
+        logger.error(f"reload failed: {e}")
+        return JSONResponse({"error": f"config.py did not load: {e}"}, status_code=400)
+
+    # access_token is deliberately not reloaded: it comes from the environment of
+    # the running process, and silently dropping the gate would be a nasty surprise.
+    keep = config.access_token
+    for field in dataclasses.fields(fresh):
+        setattr(config, field.name, getattr(fresh, field.name))
+    config.access_token = keep
+
+    # Push the cheap-to-change bits into every already-loaded TTS engine, so the
+    # new voice and pace take effect without touching the 3.5GB model.
+    for engine in _tts_cache.values():
+        engine._speed = config.tts_speed
+        if hasattr(engine, "_qwen3_instruct"):
+            engine._qwen3_instruct = config.qwen3_voice_instruct
+
+    logger.info(f"config reloaded (voice={config.qwen3_voice_instruct[:40]}…, "
+                f"speed={config.tts_speed}, model={config.ollama_model})")
+    return JSONResponse({
+        "reloaded": True,
+        "ollama_model": config.ollama_model,
+        "tts_speed": config.tts_speed,
+        "voice": config.qwen3_voice_instruct[:80],
+        "note": "voice+speed live now; prompt and model apply to the next session",
+    })
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()

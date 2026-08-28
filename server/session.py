@@ -61,6 +61,7 @@ class SessionManager:
         self._interrupt_count = 0
         self._post_interrupt_cooldown = 0.0
         self._last_speak_end = 0.0  # when bot last stopped speaking
+        self._audio_sent_this_turn = False
 
         # Carry what we learned about him into this session's system prompt.
         facts = memory.load_facts(config.memory_path)
@@ -134,6 +135,17 @@ class SessionManager:
     async def _process_vad_chunk(self, chunk: np.ndarray) -> None:
         """Process a single VAD-sized chunk."""
         if self.state == SessionState.SPEAKING:
+            # Only arm barge-in once we have actually sent audio this turn.
+            #
+            # SPEAKING is set before the LLM runs, but the first audio byte leaves
+            # 2-3s later. In that gap the client is not playing, so it is NOT
+            # suppressing its mic — it streams room noise straight at us, and we
+            # cancelled the reply before it was ever spoken. Any background sound
+            # meant Jugnu never finished a sentence.
+            if not self._audio_sent_this_turn:
+                self._interrupt_count = 0
+                return
+
             # Server-side barge-in detection (backup — client-side is primary)
             is_speech = self.vad.is_speech(
                 chunk, threshold=self.config.interrupt_vad_threshold
@@ -171,6 +183,12 @@ class SessionManager:
                 self._run_pipeline(audio_segment)
             )
 
+    async def _send_audio(self, payload: bytes) -> None:
+        """Every outgoing audio byte goes through here so barge-in knows we
+        have genuinely started speaking (see _process_vad_chunk)."""
+        self._audio_sent_this_turn = True
+        await self.ws.send_bytes(payload)
+
     async def _stream_tts(self, sentence: str, is_first: bool) -> None:
         """Stream TTS audio chunks to the client as they're generated."""
         q: thread_queue.Queue[tuple[np.ndarray, int] | None] = thread_queue.Queue()
@@ -200,7 +218,7 @@ class SessionManager:
                 silence = np.zeros(gap_samples, dtype=np.int16)
                 audio_data = np.concatenate([silence, audio_data])
 
-            await self.ws.send_bytes(audio_data.tobytes())
+            await self._send_audio(audio_data.tobytes())
             first_chunk = False
 
         await producer
@@ -226,6 +244,7 @@ class SessionManager:
             await self._send_transcript("user", result.text)
 
             # --- LLM -> TTS streaming ---
+            self._audio_sent_this_turn = False
             await self._send_state(SessionState.SPEAKING)
 
             is_first_sentence = True
@@ -265,9 +284,9 @@ class SessionManager:
                             gap_samples = int(sr * _SENTENCE_GAP_MS / 1000)
                             silence = np.zeros(gap_samples, dtype=np.int16)
                             audio_with_gap = np.concatenate([silence, audio_data])
-                            await self.ws.send_bytes(audio_with_gap.tobytes())
+                            await self._send_audio(audio_with_gap.tobytes())
                         else:
-                            await self.ws.send_bytes(audio_data.tobytes())
+                            await self._send_audio(audio_data.tobytes())
 
                         is_first_sentence = False
 
