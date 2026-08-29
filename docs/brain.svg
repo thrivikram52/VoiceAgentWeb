@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1120" viewBox="0 0 1640 1120" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+
+  <defs>
+    <marker id="g-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4ade80"/>
+    </marker>
+    <marker id="g-start" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4ade80"/>
+    </marker>
+    <marker id="b-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4f8cf7"/>
+    </marker>
+    <marker id="a-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#d99a3a"/>
+    </marker>
+  </defs>
+
+  <rect width="1640" height="1120" fill="#0a0c0f"/>
+
+  <!-- ================= title ================= -->
+  <text x="48" y="56" fill="#ffffff" font-size="26" font-weight="700">ChuChu &#183; the brain</text>
+  <text x="48" y="82" fill="#6b7684" font-size="14">Eight places a model is asked anything. Seven have no memory of the last one.</text>
+
+  <!-- ================= the turn, across the top ================= -->
+
+  <rect x="48" y="112" width="1544" height="96" rx="10" fill="#101318" stroke="#2f353d" stroke-width="1.5"/>
+  <text x="72" y="140" fill="#8b95a5" font-size="11.5" font-weight="700" letter-spacing="1.6">ONE TURN, END TO END &#183; MEASURED WARM</text>
+
+  <text x="72" y="177" fill="#ffffff" font-size="15" font-weight="600">he speaks</text>
+  <line x1="170" y1="172" x2="216" y2="172" stroke="#4ade80" stroke-width="2.5" marker-end="url(#g-end)"/>
+  <text x="228" y="177" fill="#ffffff" font-size="15" font-weight="600">Silero VAD</text>
+  <text x="228" y="196" fill="#6b7684" font-size="12">waits 1400ms &#8212; his pauses, not ours</text>
+  <line x1="470" y1="172" x2="516" y2="172" stroke="#4ade80" stroke-width="2.5" marker-end="url(#g-end)"/>
+  <text x="528" y="177" fill="#ffffff" font-size="15" font-weight="600">whisper.cpp</text>
+  <text x="528" y="196" fill="#6b7684" font-size="12">large-v3-turbo &#183; 0.6s</text>
+  <line x1="700" y1="172" x2="746" y2="172" stroke="#4ade80" stroke-width="2.5" marker-end="url(#g-end)"/>
+  <text x="758" y="177" fill="#4f8cf7" font-size="15" font-weight="700">THE BRANCH BELOW</text>
+  <text x="758" y="196" fill="#6b7684" font-size="12">story running? picture? or just talking?</text>
+  <line x1="1010" y1="172" x2="1056" y2="172" stroke="#4ade80" stroke-width="2.5" marker-end="url(#g-end)"/>
+  <text x="1068" y="177" fill="#ffffff" font-size="15" font-weight="600">Qwen3-TTS</text>
+  <text x="1068" y="196" fill="#6b7684" font-size="12">per sentence, streamed &#183; paced 0.85</text>
+  <line x1="1330" y1="172" x2="1376" y2="172" stroke="#4ade80" stroke-width="2.5" marker-end="url(#g-end)"/>
+  <text x="1388" y="177" fill="#ffffff" font-size="15" font-weight="600">he hears it</text>
+  <text x="1388" y="196" fill="#d99a3a" font-size="12">he can cut in: stops in 7ms</text>
+
+  <!-- ================= ROW 1 of cards ================= -->
+
+  <!-- 1 opening -->
+  <rect x="48" y="240" width="368" height="228" rx="10" fill="#14171c" stroke="#4f8cf7" stroke-width="1.6"/>
+  <text x="72" y="268" fill="#4f8cf7" font-size="11.5" font-weight="700" letter-spacing="1.5">1 &#183; WHEN HE CONNECTS</text>
+  <text x="72" y="298" fill="#ffffff" font-size="20" font-weight="700">The opening</text>
+  <text x="72" y="324" fill="#9aa4b2" font-size="13">ChuChu speaks first, so a child never</text>
+  <text x="72" y="343" fill="#9aa4b2" font-size="13">faces a silent screen.</text>
+  <text x="72" y="371" fill="#d99a3a" font-size="12.5">in &#8594; 1 of 12 adventures (picked in code)</text>
+  <text x="72" y="390" fill="#d99a3a" font-size="12.5">in &#8594; the week's question (1 of 60, written)</text>
+  <text x="72" y="409" fill="#6b7684" font-size="12.5">in &#8594; up to 4 remembered facts</text>
+  <text x="72" y="437" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen3:8b &#183; one-shot &#183; no history</text>
+  <text x="72" y="456" fill="#6b7684" font-size="12">may reword the question, never change it</text>
+
+  <!-- 2 free talk -->
+  <rect x="440" y="240" width="368" height="228" rx="10" fill="#14171c" stroke="#4ade80" stroke-width="2"/>
+  <text x="464" y="268" fill="#4ade80" font-size="11.5" font-weight="700" letter-spacing="1.5">2 &#183; THE ONLY ONE WITH A MEMORY</text>
+  <text x="464" y="298" fill="#ffffff" font-size="20" font-weight="700">Free talk</text>
+  <text x="464" y="324" fill="#9aa4b2" font-size="13">Everything that is not a story or a</text>
+  <text x="464" y="343" fill="#9aa4b2" font-size="13">picture. He knows things, and answers.</text>
+  <text x="464" y="371" fill="#6b7684" font-size="12.5">in &#8594; character + facts + the week's topic</text>
+  <text x="464" y="390" fill="#6b7684" font-size="12.5">in &#8594; the last 10 turns of this session</text>
+  <text x="464" y="409" fill="#6b7684" font-size="12.5">out &#8594; capped at 2 sentences / 90 tokens</text>
+  <text x="464" y="437" fill="#4ade80" font-size="12.5" font-weight="600">qwen3:8b &#183; streamed sentence by sentence</text>
+  <text x="464" y="456" fill="#6b7684" font-size="12">first sentence 0.61s &#8212; TTS starts on it</text>
+
+  <!-- 3 story -->
+  <rect x="832" y="240" width="368" height="228" rx="10" fill="#14171c" stroke="#d99a3a" stroke-width="1.6"/>
+  <text x="856" y="268" fill="#d99a3a" font-size="11.5" font-weight="700" letter-spacing="1.5">3 &#183; WHILE A STORY IS RUNNING</text>
+  <text x="856" y="298" fill="#ffffff" font-size="20" font-weight="700">Two halves</text>
+  <text x="856" y="324" fill="#d99a3a" font-size="13">The beat is WRITTEN and spoken word</text>
+  <text x="856" y="343" fill="#d99a3a" font-size="13">for word. Nothing generates the plot.</text>
+  <text x="856" y="371" fill="#6b7684" font-size="12.5">+ a live reply to whatever he just said,</text>
+  <text x="856" y="390" fill="#6b7684" font-size="12.5">given the last line and the beat coming</text>
+  <text x="856" y="409" fill="#6b7684" font-size="12.5">next &#8212; told to never reveal it</text>
+  <text x="856" y="437" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen3:8b &#183; one-shot, for the reply only</text>
+  <text x="856" y="456" fill="#d99a3a" font-size="12">the beat advances every turn, whatever he says</text>
+
+  <!-- 4 picture -->
+  <rect x="1224" y="240" width="368" height="228" rx="10" fill="#14171c" stroke="#4f8cf7" stroke-width="1.6"/>
+  <text x="1248" y="268" fill="#4f8cf7" font-size="11.5" font-weight="700" letter-spacing="1.5">4 &#183; WHEN HE SHOWS SOMETHING</text>
+  <text x="1248" y="298" fill="#ffffff" font-size="20" font-weight="700">Looking</text>
+  <text x="1248" y="324" fill="#9aa4b2" font-size="13">Two models, one after the other, and</text>
+  <text x="1248" y="343" fill="#9aa4b2" font-size="13">"Ooh! Let me look!" while it thinks.</text>
+  <text x="1248" y="371" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen2.5vl:3b &#8594; a plain description, 0.8s</text>
+  <text x="1248" y="390" fill="#6b7684" font-size="12.5">no faces, no guessing at what it cannot see</text>
+  <text x="1248" y="409" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen3:8b &#8594; reacts + asks one question</text>
+  <text x="1248" y="437" fill="#d99a3a" font-size="12.5" font-weight="600">the photo is never written to disk</text>
+  <text x="1248" y="456" fill="#6b7684" font-size="12">only the description reaches the transcript</text>
+
+  <!-- ================= ROW 2 of cards ================= -->
+
+  <!-- 5 time to go -->
+  <rect x="48" y="500" width="368" height="212" rx="10" fill="#14171c" stroke="#4f8cf7" stroke-width="1.6"/>
+  <text x="72" y="528" fill="#4f8cf7" font-size="11.5" font-weight="700" letter-spacing="1.5">5 &#183; AFTER 10 MINUTES</text>
+  <text x="72" y="558" fill="#ffffff" font-size="20" font-weight="700">Time to go</text>
+  <text x="72" y="584" fill="#9aa4b2" font-size="13">He ends it himself and leaves an errand</text>
+  <text x="72" y="603" fill="#9aa4b2" font-size="13">&#8212; away from the screen, on the topic.</text>
+  <text x="72" y="631" fill="#4ade80" font-size="12.5">the clock is COUNTED, and lives on disk</text>
+  <text x="72" y="650" fill="#6b7684" font-size="12.5">so stop-and-restart cannot reset it</text>
+  <text x="72" y="678" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen3:8b &#183; one-shot, fires once</text>
+  <text x="72" y="697" fill="#6b7684" font-size="12">as a system-prompt rule it was ignored every time</text>
+
+  <!-- 6 remember -->
+  <rect x="440" y="500" width="368" height="212" rx="10" fill="#14171c" stroke="#4f8cf7" stroke-width="1.6"/>
+  <text x="464" y="528" fill="#4f8cf7" font-size="11.5" font-weight="700" letter-spacing="1.5">6 &#183; WHEN HE CLOSES THE APP</text>
+  <text x="464" y="558" fill="#ffffff" font-size="20" font-weight="700">What to keep</text>
+  <text x="464" y="584" fill="#9aa4b2" font-size="13">Reads the session back and pulls out up</text>
+  <text x="464" y="603" fill="#9aa4b2" font-size="13">to 3 durable facts about him.</text>
+  <text x="464" y="631" fill="#6b7684" font-size="12.5">speakers named, or it stores ChuChu's own</text>
+  <text x="464" y="650" fill="#6b7684" font-size="12.5">chatter as facts about the child</text>
+  <text x="464" y="678" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen3:8b &#183; one-shot &#183; OFF the critical path</text>
+  <text x="464" y="697" fill="#d99a3a" font-size="12">12 facts max &#8212; every one rides in every prompt</text>
+
+  <!-- 7 the week -->
+  <rect x="832" y="500" width="368" height="212" rx="10" fill="#14171c" stroke="#4f8cf7" stroke-width="1.6"/>
+  <text x="856" y="528" fill="#4f8cf7" font-size="11.5" font-weight="700" letter-spacing="1.5">7 &#183; ONCE A WEEK, NOBODY WAITING</text>
+  <text x="856" y="558" fill="#ffffff" font-size="20" font-weight="700">The digest</text>
+  <text x="856" y="584" fill="#4ade80" font-size="13">Minutes, sittings, questions: COUNTED.</text>
+  <text x="856" y="603" fill="#9aa4b2" font-size="13">What he explained, and safety: judged.</text>
+  <text x="856" y="631" fill="#6b7684" font-size="12.5">two separate calls &#8212; asked for four keys at</text>
+  <text x="856" y="650" fill="#6b7684" font-size="12.5">once it drops the one it finds hardest</text>
+  <text x="856" y="678" fill="#4f8cf7" font-size="12.5" font-weight="600">qwen3:8b &#183; JSON mode &#183; ~15s, and fine</text>
+  <text x="856" y="697" fill="#6b7684" font-size="12">quotes he did not say are dropped in code</text>
+
+  <!-- 8 never generated -->
+  <rect x="1224" y="500" width="368" height="212" rx="10" fill="#14171c" stroke="#d99a3a" stroke-width="2"/>
+  <text x="1248" y="528" fill="#d99a3a" font-size="11.5" font-weight="700" letter-spacing="1.5">8 &#183; NO MODEL TOUCHES THESE</text>
+  <text x="1248" y="558" fill="#ffffff" font-size="20" font-weight="700">Written down</text>
+  <text x="1248" y="584" fill="#9aa4b2" font-size="13">60 topic questions &#183; 16 story beats</text>
+  <text x="1248" y="603" fill="#9aa4b2" font-size="13">4 morals &#183; the retell ask &#183; 2 nudges</text>
+  <text x="1248" y="622" fill="#9aa4b2" font-size="13">3 story offers &#183; 12 adventures</text>
+  <text x="1248" y="650" fill="#6b7684" font-size="12.5">Everything that must be correct, varied,</text>
+  <text x="1248" y="669" fill="#6b7684" font-size="12.5">or the same tomorrow as it was today.</text>
+  <text x="1248" y="697" fill="#d99a3a" font-size="12.5" font-weight="600">edited as text &#183; no prompt engineering</text>
+
+  <!-- ================= after every turn ================= -->
+
+  <rect x="48" y="744" width="1544" height="104" rx="10" fill="#101318" stroke="#2f353d" stroke-width="1.5"/>
+  <text x="72" y="772" fill="#8b95a5" font-size="11.5" font-weight="700" letter-spacing="1.6">AND AFTER EVERY SINGLE TURN, IN CODE &#8212; NO MODEL ASKED</text>
+  <text x="72" y="804" fill="#4ade80" font-size="14" font-weight="600">Did he answer a question?</text>
+  <text x="72" y="826" fill="#6b7684" font-size="12.5">4+ words to something ending in "?" &#8594; hearts</text>
+  <text x="500" y="804" fill="#4ade80" font-size="14" font-weight="600">Has he been 10 minutes?</text>
+  <text x="500" y="826" fill="#6b7684" font-size="12.5">the play clock ticks, gaps under 90s do not count</text>
+  <text x="930" y="804" fill="#4ade80" font-size="14" font-weight="600">Write the transcript</text>
+  <text x="930" y="826" fill="#6b7684" font-size="12.5">both sides, timestamped, the only real record</text>
+  <text x="1290" y="804" fill="#4ade80" font-size="14" font-weight="600">Advance the story</text>
+  <text x="1290" y="826" fill="#6b7684" font-size="12.5">a counter here, never in the model's head</text>
+
+  <!-- ================= the rule ================= -->
+
+  <rect x="48" y="880" width="1544" height="118" rx="10" fill="#14171c" stroke="#d99a3a" stroke-width="2"/>
+  <text x="72" y="908" fill="#d99a3a" font-size="11.5" font-weight="700" letter-spacing="1.6">THE RULE THE WHOLE BRAIN IS BUILT ON</text>
+  <text x="72" y="942" fill="#ffffff" font-size="21" font-weight="700">The model delivers. It is never the source of anything that has to be right.</text>
+  <text x="72" y="972" fill="#9aa4b2" font-size="13.5">Learned four times over: "also end the conversation" on the system prompt was ignored every run &#183; story beats told "in your own words" gave the crow</text>
+  <text x="72" y="991" fill="#9aa4b2" font-size="13.5">a pond he could drink from &#183; asked to mark a guess it congratulated a wrong one &#183; asked to invent a topic question it repeated one for four days.</text>
+
+  <!-- ================= legend ================= -->
+
+  <rect x="48" y="1030" width="16" height="16" rx="3" fill="none" stroke="#4f8cf7" stroke-width="2"/>
+  <text x="76" y="1044" fill="#9aa4b2" font-size="13.5">Generated &#8212; a model writes it fresh, once, with one job and no history</text>
+
+  <rect x="620" y="1030" width="16" height="16" rx="3" fill="none" stroke="#d99a3a" stroke-width="2"/>
+  <text x="648" y="1044" fill="#9aa4b2" font-size="13.5">Written down &#8212; a human wrote it, it is spoken as-is</text>
+
+  <rect x="1120" y="1030" width="16" height="16" rx="3" fill="none" stroke="#4ade80" stroke-width="2"/>
+  <text x="1148" y="1044" fill="#9aa4b2" font-size="13.5">Counted &#8212; arithmetic, exact, no model</text>
+
+</svg>
