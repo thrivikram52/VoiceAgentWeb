@@ -28,18 +28,13 @@ import logging
 
 import httpx
 
+from server import prompts
+
 logger = logging.getLogger(__name__)
 
 #: Deliberately plain. This model's only job is to say what is in the picture —
 #: ChuChu supplies all the personality afterwards, and a vision model trying to
 #: be charming produces worse descriptions and a second, competing voice.
-_LOOK = (
-    "A 7-year-old is holding this up to show his friend. Say what is in the "
-    "picture in ONE or TWO plain sentences. If it is a drawing, say it is a "
-    "drawing and say what it shows. Describe only what you can actually see. Do "
-    "not guess at anything you cannot see, and do not describe people's faces or "
-    "appearance."
-)
 
 #: The picture arrives already shrunk by the browser. This is the backstop: an
 #: enormous frame would block the audio socket it shares.
@@ -66,7 +61,7 @@ async def describe(
                 f"{base_url}/api/generate",
                 json={
                     "model": model,
-                    "prompt": _LOOK,
+                    "prompt": prompts.get("vision/look"),
                     "images": [base64.b64encode(image).decode()],
                     "stream": False,
                     "think": False,
@@ -87,17 +82,6 @@ async def describe(
 #: model has one job — he reacts to the description as if he is looking at it
 #: himself, and never repeats it back like a caption.
 def reaction_prompt(description: str, mission: str = "") -> str:
-    about = (f" He may have gone and found this because you asked him to "
+    about = (f"He may have gone and found this because you asked him to "
              f"{mission}." if mission else "")
-    return (
-        "You are ChuChu, a cheerful 7-year-old palm squirrel. Your best friend "
-        "Thrinetra, who is 7, has just held something up to show you.\n\n"
-        f"What you can see:\n\"{description}\"\n{about}\n\n"
-        "React in TWO short sentences, out loud, as if you are looking right at "
-        "it: be delighted and say one specific thing you noticed, then ask him "
-        "ONE question about it. Do not list what is in it — he knows, he made it "
-        "or he found it. Never say the words picture, photo or image if you can "
-        "help it.\n\n"
-        "Plain spoken English, no emoji, no asterisks. Reply with the two "
-        "sentences and nothing else."
-    )
+    return prompts.get("vision/react", description=description, about=about)

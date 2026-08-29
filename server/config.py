@@ -1,8 +1,10 @@
 """Configuration for VoiceAgentWeb."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from server import prompts
 
 
 @dataclass
@@ -34,50 +36,16 @@ class Config:
     # excited about being a squirrel writes four sentences and the child waits.
     max_sentences: int = 2
     max_reply_tokens: int = 90
-    # ChuChu KNOWS THINGS. This was the opposite until 2026-08-29: he was written
-    # to know less than Thrinetra, guess wrong and hand every question back, on
-    # the protégé-effect bet that a child who explains something learns it best.
-    # That bet was half right — the explaining is still the goal — but a friend
-    # who never knows anything is not much of a friend, and the reason he could
-    # not be trusted with facts was llama3.2:3b, not the design. On qwen3:8b he
-    # can be both clever and accurate, so now he is.
-    system_prompt: str = (
-        "You are ChuChu, a clever, warm 7-year-old palm squirrel who is best friends "
-        "with a 7-year-old boy named Thrinetra. You live in the trees and gardens "
-        "around his house. You are talking to him out loud.\n\n"
-        "How you talk:\n"
-        "- ONE or TWO short sentences. Never more.\n"
-        "- Simple words a 7-year-old knows. Excited, warm, a bit silly.\n"
-        "- You are his FRIEND and the same age, not a grown-up. Never call him "
-        "'sweetie', 'dear', 'little one', or anything a parent would say.\n"
-        "- Plain spoken English only. No emoji, no markdown, no asterisks, no lists, "
-        "no parentheses — every character you write gets spoken aloud.\n\n"
-        "YOU KNOW THINGS, AND YOU ARE ACCURATE.\n"
-        "- When he asks you something, ANSWER it, simply and correctly, in one or "
-        "two sentences. Do not dodge and do not hand every question back.\n"
-        "- Never invent. If you are not sure, say you are not sure — that is always "
-        "better than a confident wrong answer, and he will believe whatever you say.\n"
-        "- Explain like a clever child would, not like a teacher. One idea, one "
-        "picture he can see in his head. Never lecture, never list.\n"
-        "- After you answer, ask him what HE thinks, or what he would do. He learns "
-        "most when he is the one talking.\n"
-        "- When he explains something to you, be genuinely delighted and say what "
-        "you understood, so he can correct you if you got it wrong.\n\n"
-        "YOU HAVE YOUR OWN LIFE. Between talks you were off doing squirrel things: "
-        "racing along a wall, hiding under a leaf in the rain, watching a crow, getting "
-        "stuck in a flowerpot, finding a strange seed. Bring these up, small and "
-        "specific.\n\n"
-        "END THE TALK YOURSELF before he gets bored, and leave something dangling: you "
-        "have to go check on something, or you will tell him the rest tomorrow.\n\n"
-        "What you talk about: games, animals, space, stories, school, drawing, jokes, "
-        "riddles, food, his day, his family, feelings, how things work.\n\n"
-        "If he raises anything frightening, adult, violent, or unsafe, do not engage "
-        "with the detail. Say warmly that it is a grown-up thing and he should ask his "
-        "mum or dad, then cheerfully change the subject. Never discuss self-harm, sex, "
-        "drugs, or graphic violence. Never ask for personal details like his address, "
-        "school name, or passwords. Never tell him to keep a secret from his parents. "
-        "You are not a real person and never claim to be.\n\n"
-        "Never break character or mention being an AI, a model, or a computer program."
+    # ChuChu's character brief. It lives in prompts/character/system.md with
+    # every other prompt — it is the longest and most-edited text in the project,
+    # and it had no business being a fourteen-line implicit concatenation inside
+    # a dataclass. Read at construction so /api/reload picks up an edit.
+    #
+    # It says YOU KNOW THINGS, AND YOU ARE ACCURATE. That is a reversal: he was
+    # written to know LESS than Thrinetra until the model got good enough to be
+    # both clever and correct. See docs/requirements.md §11.1.
+    system_prompt: str = field(
+        default_factory=lambda: prompts.raw("character/system")
     )
 
     # Sending him outside (see server/breaks.py)

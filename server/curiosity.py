@@ -30,6 +30,8 @@ import json
 import logging
 import pathlib
 
+from server import prompts
+
 logger = logging.getLogger(__name__)
 
 STATE = "curiosity.json"
@@ -393,17 +395,7 @@ def pick(topic_key: str | None = None) -> tuple[str, str]:
 
 def ask_prompt(question: str) -> str:
     """Step one: ChuChu wonders it aloud. He must NOT answer it yet."""
-    return (
-        "You are ChuChu, a clever, warm 7-year-old palm squirrel talking out loud "
-        "to your best friend Thrinetra, who is 7.\n\n"
-        "Ask him this, in your own excited words. You may reword it but must not "
-        "change what it asks:\n"
-        f"{question}\n\n"
-        "Say you have been wondering about it all day. Do NOT answer it and do "
-        "not hint at the answer — you want to hear what HE thinks first.\n\n"
-        "TWO short sentences, under 30 words. Plain spoken English, no emoji, no "
-        "asterisks. Reply with the sentences and nothing else."
-    )
+    return prompts.get("curiosity/ask", question=question)
 
 
 def tell_prompt(question: str, answer: str, guess: str) -> str:
@@ -413,20 +405,8 @@ def tell_prompt(question: str, answer: str, guess: str) -> str:
     to explain the world to a child from its own knowledge, a local model gives
     confident wrong physics — the same reason the story beats are written down.
     """
-    return (
-        "You are ChuChu, a clever, warm 7-year-old palm squirrel talking out loud "
-        "to your best friend Thrinetra, who is 7.\n\n"
-        f"You asked him: {question}\n"
-        f"He answered: \"{guess}\"\n\n"
-        "Say something warm about his answer FIRST, in a few words. Never say he "
-        "is wrong — if he is off, be delighted he had a go.\n\n"
-        "Then tell him this, in your own excited words, keeping every fact exactly "
-        "as it is here:\n"
-        f"{answer}\n\n"
-        "THREE short sentences at most, under 45 words. Do not add any fact that "
-        "is not above. Plain spoken English, no emoji, no asterisks. Reply with "
-        "the sentences and nothing else."
-    )
+    return prompts.get("curiosity/tell", question=question, answer=answer,
+                       guess=guess)
 
 
 def total() -> int:

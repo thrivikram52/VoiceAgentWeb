@@ -2,7 +2,7 @@
 
 import pytest
 
-from server import curiosity, dimensions, story
+from server import curiosity, dimensions, prompts, story
 
 
 @pytest.fixture
@@ -114,10 +114,11 @@ class TestCommunication:
 
     def test_chuchu_goes_first(self):
         """An opener that only asks is an interview, and he can feel it."""
-        assert "{adventure}" in dimensions.OPEN
+        assert "{adventure}" in prompts.raw("communication/open")
 
     def test_the_follow_up_stays_on_what_he_said(self):
         """One question then a new question is an interview. Staying on it three
         or four turns deep is the thing being practised."""
-        assert "do not change the subject" in dimensions.FOLLOW
-        assert "about that same thing" in dimensions.FOLLOW
+        follow = prompts.raw("communication/follow")
+        assert "do not change the subject" in follow
+        assert "about that same thing" in follow

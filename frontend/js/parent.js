@@ -90,6 +90,89 @@ function render(data) {
     $("tally-topic").textContent = topic ? topic.title : "not set";
 }
 
+// --- what ChuChu remembers ---
+//
+// The one thing on this page a parent can ACT on. Everything else reports; this
+// changes what he hears tomorrow.
+
+function factRow(text) {
+    const row = document.createElement("div");
+    row.className = "fact";
+
+    const box = document.createElement("textarea");
+    box.rows = 1;
+    box.value = text;
+    // Grow to fit rather than scroll — these are one or two lines and a hidden
+    // second line is how you edit the wrong half of a sentence.
+    const fit = () => { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
+    box.addEventListener("input", fit);
+    requestAnimationFrame(fit);
+
+    const drop = document.createElement("button");
+    drop.className = "drop";
+    drop.type = "button";
+    drop.textContent = "✕";
+    drop.title = "Forget this";
+    // Struck through rather than removed, so a mis-tap on a phone is visibly
+    // undoable before anything is saved.
+    drop.onclick = () => row.classList.toggle("gone");
+
+    row.append(box, drop);
+    return row;
+}
+
+function renderFacts(facts) {
+    const list = $("facts");
+    list.replaceChildren(...facts.map(factRow));
+    $("tally-memory").textContent = facts.length
+        ? `${facts.length} thing${facts.length === 1 ? "" : "s"}`
+        : "nothing yet";
+}
+
+function currentFacts() {
+    return [...$("facts").querySelectorAll(".fact")]
+        .filter((row) => !row.classList.contains("gone"))
+        .map((row) => row.querySelector("textarea").value.trim())
+        .filter(Boolean);
+}
+
+async function loadFacts() {
+    try {
+        const { facts } = await (await fetch("/api/memory")).json();
+        renderFacts(facts);
+    } catch (e) {
+        $("tally-memory").textContent = "could not read";
+    }
+}
+
+$("fact-add").onclick = () => {
+    const row = factRow("");
+    $("facts").append(row);
+    row.querySelector("textarea").focus();
+};
+
+$("fact-save").onclick = async () => {
+    const button = $("fact-save");
+    button.disabled = true;
+    $("fact-status").textContent = "saving…";
+    try {
+        const resp = await fetch("/api/memory", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ facts: currentFacts() }),
+        });
+        if (!resp.ok) throw new Error(resp.status);
+        const { facts } = await resp.json();
+        renderFacts(facts);                 // show what the server actually kept
+        $("fact-status").textContent = "saved — he will know from his next chat";
+    } catch (e) {
+        $("fact-status").textContent = `could not save (${e.message})`;
+    } finally {
+        button.disabled = false;
+        setTimeout(() => { $("fact-status").textContent = ""; }, 4000);
+    }
+};
+
 async function renderPicker() {
     const { current, catalogue } = await (await fetch("/api/topics")).json();
     $("picker").replaceChildren(...catalogue.map(({ key, title, why }) => {
@@ -132,3 +215,4 @@ async function load(refresh = false) {
 $("refresh").onclick = () => load(true);
 load();
 renderPicker();
+loadFacts();

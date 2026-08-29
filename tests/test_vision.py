@@ -11,7 +11,7 @@ import inspect
 
 import pytest
 
-from server import vision
+from server import prompts, vision
 
 
 class TestGuards:
@@ -57,4 +57,4 @@ class TestReaction:
     def test_the_looking_prompt_avoids_describing_people(self):
         """A camera pointed at a room contains people. Describing their faces or
         appearance is not something this feature needs to do."""
-        assert "do not describe people's faces" in vision._LOOK.lower()
+        assert "do not describe people's faces" in prompts.raw("vision/look").lower()

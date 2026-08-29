@@ -21,6 +21,8 @@ import logging
 import pathlib
 import time
 
+from server import prompts
+
 logger = logging.getLogger(__name__)
 
 STATE = "playtime.json"
@@ -95,19 +97,6 @@ def tick(config, now: float | None = None) -> dict:
 #: the end of a long character brief plus a fresh question from the child, "also
 #: end the conversation" is the least urgent thing in the context. A short prompt
 #: with one job lands every time. Measured, not assumed — see docs/architecture.md.
-_FAREWELL = (
-    "You are ChuChu, a cheerful 7-year-old palm squirrel talking out loud to your "
-    "best friend, a 7-year-old boy called Thrinetra. You have to go now because your "
-    "legs have gone fidgety and you want to run about.\n\n"
-    "Say goodbye in TWO short spoken sentences:\n"
-    "1. Tell him YOU have to go and run about.\n"
-    "2. Ask him to go and do one small thing away from the screen while you are gone "
-    "— find, count, look at or draw something, outside if he can{about} — and say you "
-    "want to hear about it when he comes back.\n\n"
-    "Plain spoken English, no emoji, no asterisks. Never mention time, minutes, "
-    "screens or breaks. Never tell him off. Reply with the two sentences and nothing "
-    "else."
-)
 
 
 async def farewell(llm, week_topic: str | None = None) -> str:
@@ -119,4 +108,4 @@ async def farewell(llm, week_topic: str | None = None) -> str:
     to say.
     """
     about = f", ideally something to do with {week_topic}" if week_topic else ""
-    return await llm.complete(_FAREWELL.format(about=about))
+    return await llm.complete(prompts.get("breaks/farewell", about=about))

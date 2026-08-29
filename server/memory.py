@@ -10,21 +10,10 @@ import json
 import logging
 import pathlib
 
+from server import prompts
+
 logger = logging.getLogger(__name__)
 
-_EXTRACT_PROMPT = (
-    "Below is a chat between a 7-year-old boy called Thrinetra and his imaginary "
-    "friend ChuChu, a talking squirrel.\n\n"
-    "List up to 3 short durable facts ABOUT THRINETRA that are worth remembering "
-    "next time — his interests, people in his life, things he is making or learning.\n\n"
-    "Rules:\n"
-    "- Only facts THRINETRA said about himself. Ignore everything ChuChu said.\n"
-    "- ChuChu is not real. Never record a fact about ChuChu, squirrels, or fireflies.\n"
-    "- Never record a fact about a name you are unsure of — speech recognition "
-    "mishears names constantly.\n"
-    "- Write each fact starting with 'Thrinetra'.\n"
-    "- One per line, no bullets, no preamble. If nothing is worth keeping, reply NONE."
-)
 # Kept deliberately small. Every fact rides in the system prompt on every turn,
 # so a long list is a permanent latency and quality tax.
 _MAX_FACTS = 12
@@ -60,6 +49,38 @@ def load_facts(memory_path: str) -> list[str]:
         return []
 
 
+def save_facts(memory_path: str, facts: list[str]) -> list[str]:
+    """Replace what ChuChu remembers. Returns what was actually kept.
+
+    The parent is the last word on this file. Everything in it was written by a
+    model reading a 7-year-old through speech recognition, and some of it is
+    wrong in ways only a parent can see — a misheard uncle's name, a photo
+    caption fossilised into a fact. Those facts ride in the prompt on every turn,
+    so a wrong one shapes what ChuChu says to a child until somebody removes it.
+
+    Deliberately a whole-list replace rather than per-fact edits: the file is
+    twelve lines long, there is exactly one editor, and a diff of the whole thing
+    is easier to reason about than a merge.
+    """
+    kept, seen = [], set()
+    for fact in facts:
+        if not isinstance(fact, str):
+            continue
+        text = " ".join(fact.split())[:200]
+        if len(text) < 3 or text.lower() in seen:
+            continue
+        seen.add(text.lower())
+        kept.append(text)
+    kept = kept[:_MAX_FACTS]
+    try:
+        pathlib.Path(memory_path).write_text(json.dumps({"facts": kept}, indent=2))
+        logger.info(f"memory edited by the parent: {len(kept)} facts")
+    except Exception as e:
+        logger.error(f"memory write failed: {e}")
+        raise
+    return kept
+
+
 def facts_prompt(facts: list[str]) -> str:
     """The block appended to the system prompt so ChuChu opens already knowing him."""
     if not facts:
@@ -76,7 +97,8 @@ async def remember(llm, memory_path: str, history: list[dict]) -> list[str]:
     speaker = {"user": "Thrinetra", "assistant": "ChuChu"}
     convo = "\n".join(f"{speaker.get(m['role'], m['role'])}: {m['content']}" for m in history)
     try:
-        said = await llm.complete(f"{_EXTRACT_PROMPT}\n\n{convo}")
+        extract = prompts.get("memory/extract")
+        said = await llm.complete(f"{extract}\n\n{convo}")
     except Exception as e:
         logger.error(f"fact extraction failed: {e}")
         return load_facts(memory_path)

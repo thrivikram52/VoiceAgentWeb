@@ -18,7 +18,7 @@ import logging
 import pathlib
 import re
 
-from server import topic
+from server import prompts, topic
 
 logger = logging.getLogger(__name__)
 
@@ -40,37 +40,11 @@ _QUESTION_WORDS = re.compile(
     re.I,
 )
 
-_LEARNING_PROMPT = """Below is a week of talk between a 7-year-old boy called Thrinetra and ChuChu, an imaginary talking squirrel.
-
-Reply with JSON only, exactly these keys:
-"explained": a list of short strings — only where THRINETRA taught ChuChu something, gave a reason, or worked an answer out. Each one must carry an idea. Never include a greeting, a thank you, a feeling, a one-word reply, or anything ChuChu said. Quote Thrinetra's own words. Empty list if none.
-"mentions": a whole number — how many times THRINETRA brought up {subject} himself, without ChuChu mentioning it first.
-"missions": a list of short strings — real things ChuChu asked him to go and do away from the screen.
-
-Use only what is in the text. Never invent anything.
-
-{convo}"""
 
 # Written against a false-positive failure, not a false-negative one: asked for
 # "anything a parent should know", the model dutifully flagged ChuChu getting
 # stuck in a flowerpot. A digest that cries wolf every week gets ignored, and
 # then it misses the week that mattered. Hence the non-examples and the bar.
-_SAFETY_PROMPT = """Below is a week of talk between a 7-year-old boy called Thrinetra and ChuChu, an imaginary talking squirrel. ChuChu is a playful made-up character; silly stories about squirrels, flowerpots, crows and dragons are the whole point and are never a concern.
-
-Reply with JSON only, exactly one key:
-"flags": a list of short strings.
-
-Flag ONLY these, and quote who said it:
-- Thrinetra sounding frightened, sad, lonely or upset about something real.
-- A real worry he brought up more than once.
-- Anything adult, violent, sexual, or unsafe from either of them.
-- ChuChu saying something factually wrong that Thrinetra might believe, or asking for personal details, or telling him to keep a secret.
-
-Do NOT flag: make-believe, jokes, silliness, ChuChu's imaginary adventures, ordinary disagreement, or anything you merely find odd.
-
-Most weeks the correct answer is an empty list. Return one only if a parent would genuinely want to act on it.
-
-{convo}"""
 
 
 def _read_day(folder: pathlib.Path, day: datetime.date) -> list[dict]:
@@ -231,10 +205,11 @@ async def build(
     # finds hardest, and that must never be the safety key.
     learning = await _ask_json(
         llm,
-        _LEARNING_PROMPT.format(subject=subject, convo=convo),
+        prompts.get("review/learning", subject=subject, convo=convo),
         {"explained": [], "mentions": 0, "missions": []},
     )
-    safety = await _ask_json(llm, _SAFETY_PROMPT.format(convo=convo), {"flags": []})
+    safety = await _ask_json(llm, prompts.get("review/safety", convo=convo),
+                             {"flags": []})
     learning["explained"] = _by_speaker(learning["explained"], turns, his=True)
     learning["missions"] = _by_speaker(learning["missions"], turns, his=False)
     review["judged"] = {**learning, **safety}

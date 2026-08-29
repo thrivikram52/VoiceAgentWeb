@@ -39,6 +39,8 @@ import pathlib
 import random
 import re
 
+from server import prompts
+
 logger = logging.getLogger(__name__)
 
 STATE = "stories.json"
@@ -461,35 +463,6 @@ VALUES = [
     "keeping a promise",
 ]
 
-_INVENT = """You are writing a bedtime story for a 7-year-old Indian child called \
-Thrinetra. It must teach him this WITHOUT EVER SAYING IT:
-
-{value}
-
-The two characters are a {cast}. What they both want is {want}. Use those and \
-nothing else — do not change the animals or the thing.
-
-Reply with JSON only, exactly these keys:
-
-"title": four words or fewer.
-
-"beats": EXACTLY four strings. Each is 25 to 45 words, two or three short simple \
-sentences, and each MUST end with a question to Thrinetra.
-  beat 1 — who they are and what they both want. End by asking him something about \
-himself that this reminds him of.
-  beat 2 — one of them does the WRONG thing, and it works, for now. End by asking \
-whether that was fair or what the other one is feeling.
-  beat 3 — it goes wrong for them. STOP right at the moment of the choice and ask \
-him what he would do standing there. Do NOT say what they chose — that is beat 4.
-  beat 4 — what they actually chose and what came of it. End by asking him why he \
-thinks it turned out that way.
-
-"moral": one short line naming what it teaches. For the grown-ups; never spoken.
-
-Every question must be one he can answer with an opinion or a guess about THIS \
-story. Never a general question like "what would you do if you had a choice". \
-Never the words moral, lesson, or should. Plain spoken English, no emoji, no \
-asterisks."""
 
 #: The cast is chosen HERE, not offered to the model as examples. Given "a mango,
 #: a dry patch of shade" as illustrations, it returned a story called The Mango
@@ -552,8 +525,9 @@ async def invent(llm, value: str) -> dict | None:
     word is spoken, it has the shape in front of it and cannot wander.
     """
     try:
-        raw = await llm.complete(_INVENT.format(
-            value=value, cast=_pick(CASTS, "cast"), want=_pick(WANTS, "want"),
+        raw = await llm.complete(prompts.get(
+            "story/invent", value=value,
+            cast=_pick(CASTS, "cast"), want=_pick(WANTS, "want"),
         ), json_mode=True)
         data = json.loads(raw)
     except Exception as e:
@@ -568,18 +542,6 @@ async def invent(llm, value: str) -> dict | None:
             "beats": [b.strip() for b in data["beats"]], "moral": data["moral"]}
 
 
-_CHECK = """Here is a four-part story written for a 7-year-old, meant to teach \
-this without saying it: {value}
-
-{beats}
-
-Answer with JSON only: {{"follows": true or false, "teaches": true or false}}
-
-"follows" is true only if part 4 is a sensible ending to parts 1 to 3 and does \
-not contradict them.
-"teaches" is true only if a child who heard this would end up believing the \
-lesson above, from what actually happens in the story.
-Be strict. Say false if you are unsure."""
 
 
 async def _coherent(llm, data: dict, value: str) -> bool:
@@ -594,7 +556,8 @@ async def _coherent(llm, data: dict, value: str) -> bool:
     beats = "\n".join(f"{i}. {b}" for i, b in enumerate(data["beats"], 1))
     try:
         verdict = json.loads(await llm.complete(
-            _CHECK.format(value=value, beats=beats), json_mode=True))
+            prompts.get("story/check", value=value, beats=beats),
+            json_mode=True))
     except Exception as e:
         logger.error(f"story check failed: {e}")
         return False
@@ -637,38 +600,22 @@ def answer_prompt(said: str, after: str = "", truth: str = "") -> str:
     does one or the other, never both. Two prompts with one job each cost an
     extra 0.4s and always do both.
 
-    `after` is what ChuChu said last, and it matters more than it looks. Without
-    it, the child answered the story's own prediction question — "he puts the
-    stones in!", which is exactly right — and ChuChu replied "I think he's making
-    a wish". Getting it right and being talked past is worse than not being asked.
+    `after` is what ChuChu said last, and `truth` is the beat coming next. The
+    model is given the truth so it does not contradict it, NEVER to judge his
+    guess: asked to say whether he was right, it told a child who guessed "he
+    flies away and gives up" that he had totally got it right.
     """
     context = (f"You had just said to him:\n\"{after}\"\n\n" if after else
                "You are in the middle of telling him a story.\n\n")
-    # The model is given what happens next so it does not contradict it — never
-    # to judge his guess. Asked to say whether he was right, a 3B model told a
-    # child who guessed "he flies away and gives up" that he had "totally guessed
-    # it right". A wrong congratulation is worse than none.
-    #
-    # Nothing needs to judge, because the next beat reveals the answer one
-    # sentence later. Let the story do it: he finds out he was right by hearing
-    # it happen, which is better than being marked correct anyway.
     truth_block = (
         f"For your information only, what happens next in the story is this — "
         f"NEVER say it here, it comes next:\n\"{truth}\"\n\n" if truth else ""
     )
-    return (
-        "You are ChuChu, a cheerful 7-year-old palm squirrel talking out loud to "
-        f"your best friend Thrinetra, who is 7.\n\n{context}{truth_block}"
-        f"And he answered:\n\"{said}\"\n\n"
-        "Say ONE short sentence back about WHAT HE JUST SAID — not about the "
-        "story. If he told you something about himself, be interested in that. "
-        "If he guessed what happens next, do NOT say whether he is right or "
-        "wrong; say something excited like ooh, good guess, let us see! If he "
-        "asked you something you do not know, guess something silly and admit "
-        "you are not sure. Never continue the story and never suggest what the "
-        "characters should do. Reply with the one sentence and nothing else.\n\n"
-        "Plain spoken English, no emoji, no asterisks."
-    )
+    return prompts.get("story/reply", context=context, truth=truth_block, said=said)
+
+
+def _today() -> str:
+    return datetime.date.today().isoformat()
 
 
 def told_today() -> bool:
@@ -684,10 +631,6 @@ def told_today() -> bool:
 def offer() -> str:
     """The line ChuChu opens with when a story is going spare."""
     return OFFERS[len(_heard()) % len(OFFERS)]
-
-
-def _today() -> str:
-    return datetime.date.today().isoformat()
 
 
 def _heard() -> list[str]:

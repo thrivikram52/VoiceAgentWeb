@@ -10,8 +10,8 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import (breaks, curiosity, dimensions, memory, praise, story,
-                    topic, vision)
+from server import (breaks, curiosity, dimensions, memory, praise, prompts,
+                    story, topic, vision)
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -153,20 +153,6 @@ class SessionManager:
     #: qwen3:8b produced a closed quiz question with a shaky fact in it, then
     #: repeated it four sessions running. ChuChu only delivers it — and may
     #: warm it up with something he remembers, which is what makes it his.
-    _OPENER = (
-        "You are ChuChu, a clever, warm 7-year-old palm squirrel. Your best friend "
-        "Thrinetra, who is 7, has just come to talk to you.\n\n"
-        "Say hello in TWO short sentences.\n"
-        "1. Tell him this happened to you today, and make it vivid and silly: "
-        "{adventure}\n"
-        "2. Then ask him this, in your own warm excited words. You may reword it "
-        "but you must NOT change what it asks, and you must not answer it "
-        "yourself:\n{question}\n\n"
-        "{knows}"
-        "Keep the whole thing under 35 words. Plain spoken English, no emoji, no "
-        "asterisks. Reply with the two sentences and nothing else."
-    )
-
     async def start(self) -> None:
         await self._send_state(SessionState.LISTENING)
 
@@ -271,7 +257,8 @@ class SessionManager:
         day and stays on whatever he answers."""
         opener = _pick(dimensions.TALK_OPENERS, "opener")
         self._asked_about = opener
-        return [speakable(await self.llm.complete(dimensions.OPEN.format(
+        return [speakable(await self.llm.complete(prompts.get(
+            "communication/open",
             adventure=_pick(self._ADVENTURES, "adventure"),
             opener=opener, knows=knows,
         )))]
@@ -530,7 +517,7 @@ class SessionManager:
             asked = self._asked_about
             self._asked_about = None
             reply = speakable(await self.llm.complete(
-                dimensions.FOLLOW.format(asked=asked, said=said)
+                prompts.get("communication/follow", asked=asked, said=said)
             ))
             return [reply] if reply else None
 

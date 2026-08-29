@@ -67,3 +67,33 @@ class TestServerSmoke:
         for asset in ("/js/audio.js", "/js/websocket.js", "/js/app.js",
                       "/css/style.css"):
             assert f'{asset}?v=' in page, f"{asset} is not cache-busted"
+
+    def test_the_parent_can_read_and_correct_what_chuchu_remembers(self, tmp_path):
+        """The one thing on the digest a parent can ACT on. Everything in that
+        file was written by a model reading a 7-year-old through speech
+        recognition, and a wrong fact shapes what he hears until it is removed."""
+        import server.main as main
+        original = main.config.memory_path
+        main.config.memory_path = str(tmp_path / "memory.json")
+        try:
+            client = TestClient(main.app)
+            client.put("/api/memory", json={"facts": [
+                "Thrinetra has an uncle called Dríl",
+                "Thrinetra loves dinosaurs",
+            ]})
+            assert len(client.get("/api/memory").json()["facts"]) == 2
+
+            # The parent deletes the misheard one and fixes the other.
+            client.put("/api/memory", json={"facts": ["Thrinetra loves dinosaurs and sharks"]})
+            assert client.get("/api/memory").json()["facts"] == [
+                "Thrinetra loves dinosaurs and sharks"
+            ]
+
+            # Junk in the request must not become junk in his head.
+            client.put("/api/memory", json={"facts": ["ok", "", None, 42, "  a real fact  ",
+                                                      "a real fact"]})
+            assert client.get("/api/memory").json()["facts"] == ["a real fact"]
+
+            assert client.put("/api/memory", json={"facts": "nope"}).status_code == 400
+        finally:
+            main.config.memory_path = original

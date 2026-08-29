@@ -15,7 +15,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
-from server import review, topic
+from server import memory, prompts, review, topic
 from server.config import Config
 from server.llm import LLMClient
 from server.session import SessionManager
@@ -228,6 +228,10 @@ async def reload_config():
 
     import server.config as config_module
 
+    # Prompts are files now, so an edit to one is picked up here as well — the
+    # whole point of moving them out of the code was making them quick to change.
+    prompts.reload()
+
     try:
         importlib.reload(config_module)
         fresh = config_module.Config()
@@ -311,6 +315,29 @@ async def weekly_review(refresh: bool = False):
         _review_cache.clear()
         _review_cache[key] = await review.build(judge, config.transcripts_dir)
     return JSONResponse(_review_cache[key])
+
+
+@app.get("/api/memory")
+async def read_memory():
+    """What ChuChu remembers about him, for the parent to check."""
+    return JSONResponse({
+        "facts": memory.load_facts(config.memory_path),
+        "max": memory._MAX_FACTS,
+    })
+
+
+@app.put("/api/memory")
+async def write_memory(request: Request):
+    """The parent's edit. Takes effect on his NEXT session — a conversation in
+    progress keeps the memory it started with, the same as the system prompt."""
+    data = await request.json()
+    facts = data.get("facts")
+    if not isinstance(facts, list):
+        return JSONResponse({"error": "facts must be a list"}, status_code=400)
+    try:
+        return JSONResponse({"facts": memory.save_facts(config.memory_path, facts)})
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.get("/api/topics")

@@ -224,3 +224,66 @@ details.card > summary .h { color: var(--sand); }
     font-size: .68rem;
     letter-spacing: .06em;
 }
+
+/* ---------- what ChuChu remembers ---------- */
+
+.facts { display: flex; flex-direction: column; gap: .45rem; }
+
+.fact {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+}
+.fact textarea {
+    flex: 1;
+    background: var(--leaf-3);
+    color: var(--sand);
+    border: 1px solid rgba(241, 231, 211, .14);
+    border-radius: 10px;
+    padding: .5rem .6rem;
+    font: inherit;
+    font-size: .88rem;
+    line-height: 1.35;
+    resize: none;
+    overflow: hidden;          /* it grows to fit instead of scrolling */
+}
+.fact textarea:focus { outline: none; border-color: var(--mango); }
+.fact .drop {
+    background: none;
+    border: 1px solid rgba(196, 85, 59, .4);
+    color: var(--brick);
+    border-radius: 10px;
+    min-width: 40px;
+    min-height: 40px;          /* a real tap target on a phone */
+    cursor: pointer;
+    font-size: 1rem;
+}
+.fact.gone textarea { opacity: .35; text-decoration: line-through; }
+
+.facts-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .8rem;
+    flex-wrap: wrap;
+}
+.ghost-wide, .primary {
+    border-radius: 10px;
+    padding: .55rem .9rem;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+    min-height: 40px;
+}
+.ghost-wide {
+    background: none;
+    border: 1px dashed rgba(241, 231, 211, .28);
+    color: var(--dim);
+}
+.primary {
+    background: var(--mango);
+    border: 0;
+    color: #24160a;
+    font-weight: 600;
+}
+.primary[disabled] { opacity: .45; }
