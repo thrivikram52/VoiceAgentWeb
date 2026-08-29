@@ -6,6 +6,8 @@ next" does not depend on whether the child stayed on topic, and there is no
 classifier to get it wrong.
 """
 
+import re
+
 import pytest
 
 from server import story
@@ -207,6 +209,40 @@ class TestEveryBeatIsAQuestion:
         opinion and with his own life, or he learns the rhythm and stops
         thinking."""
         for key, data in story.CATALOGUE.items():
-            openers = {beat.rsplit(".", 1)[-1].strip().split()[0].lower()
+            # Split on every sentence ending, not just the full stop — half the
+            # beats end an exclamation and then ask.
+            openers = {re.split(r"[.!?]", beat.strip())[-2].strip().split()[0].lower()
                        for beat in data["beats"]}
-            assert len(openers) >= 3, f"{key}: {openers}"
+            assert len(openers) >= 3, f"{key}: {sorted(openers)}"
+
+
+class TestTheLibrary:
+    """Eighteen stories that have been told to children for two thousand years.
+    Retellings, not copies — the tales are public domain, the words are ours."""
+
+    def test_every_value_has_a_story(self):
+        told = {s["value"] for s in story.CATALOGUE.values()}
+        assert not [v for v in story.VALUES if v not in told]
+
+    def test_every_story_is_well_formed(self):
+        for key, data in story.CATALOGUE.items():
+            assert len(data["beats"]) == 4, key
+            assert all(b.strip().endswith("?") for b in data["beats"]), key
+            assert data.get("value") and data.get("moral") and data.get("topic"), key
+
+    def test_no_beat_says_the_moral_out_loud(self):
+        """Being told a moral is being told. He has to say it himself."""
+        for key, data in story.CATALOGUE.items():
+            for beat in data["beats"]:
+                low = beat.lower()
+                assert "moral" not in low and "lesson" not in low, key
+
+    def test_the_written_ones_are_preferred_over_invention(self):
+        """Invention exists to stop the library running out, not to replace it —
+        the invented stories passed their gates but the causality was thin."""
+        assert story.pick_by_value("keeping a promise") is not None
+
+    def test_invention_takes_over_when_a_value_is_used_up(self):
+        used = [k for k, v in story.CATALOGUE.items()
+                if v["value"] == "keeping a promise"]
+        assert story.pick_by_value("keeping a promise", heard=used) is None

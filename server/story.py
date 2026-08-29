@@ -69,6 +69,7 @@ _ASKS = re.compile(
 #: something of your own, work out why — so it never settles into a quiz.
 CATALOGUE = {
     "thirsty_crow": {
+        "value": "not giving up when something is difficult",
         "title": "The Thirsty Crow",
         "topic": "panchatantra",
         "beats": [
@@ -88,6 +89,7 @@ CATALOGUE = {
         "moral": "a little idea can beat a big problem",
     },
     "lion_and_mouse": {
+        "value": "being kind to somebody smaller",
         "title": "The Lion and the Mouse",
         "topic": "panchatantra",
         "beats": [
@@ -107,6 +109,7 @@ CATALOGUE = {
         "moral": "nobody is too small to help, and a kindness comes back to you",
     },
     "monkey_and_crocodile": {
+        "value": "being brave when you are frightened",
         "title": "The Monkey and the Crocodile",
         "topic": "panchatantra",
         "beats": [
@@ -126,7 +129,282 @@ CATALOGUE = {
         "moral": "thinking fast gets you out of trouble, and a friend who wants to "
                  "hurt you was never a friend",
     },
+    "tortoise_and_hare": {
+        "title": "The Tortoise and the Hare",
+        "topic": "animals",
+        "value": "not giving up when something is difficult",
+        "beats": [
+            "A hare was the fastest animal anywhere, and he told EVERYONE about "
+            "it, every single day. Then one day a slow old tortoise said, I will "
+            "race you. Do you think the tortoise had gone mad?",
+            "Everyone came to watch. The hare shot off so fast he was out of "
+            "sight, and the tortoise just started plodding. Plod. Plod. Plod. How "
+            "do you think the tortoise was feeling?",
+            "The hare looked back, saw nobody at all, and thought, I have ages! "
+            "So he lay down under a tree for a little sleep. What do you think "
+            "happened while he was asleep?",
+            "The tortoise plodded right past him and kept going. The hare woke up "
+            "and ran like the wind, but the tortoise had already crossed the "
+            "line. How did the slowest one win?",
+        ],
+        "moral": "keeping going beats being fast",
+    },
+    "boy_who_cried_wolf": {
+        "title": "The Boy Who Cried Wolf",
+        "topic": "animals",
+        "value": "telling the truth after doing something wrong",
+        "beats": [
+            "A boy looked after sheep on a hill all day, and it was SO boring. So "
+            "one day he shouted, WOLF! A wolf! And the whole village came running "
+            "up the hill. Why do you think he did that?",
+            "There was no wolf. He just laughed and laughed at them. And a few "
+            "days later he got bored again, so he did exactly the same thing. Do "
+            "you think they came the second time?",
+            "They did, and they were cross. Then one evening a REAL wolf came out "
+            "of the trees. The boy shouted WOLF as loud as he could. What do you "
+            "think the village did?",
+            "Nobody came. They all thought he was joking again, and the sheep ran "
+            "away over the hill. Why do you think nobody believed him when he was "
+            "finally telling the truth?",
+        ],
+        "moral": "once you have lied, people stop believing the true things too",
+    },
+    "honest_woodcutter": {
+        "title": "The Honest Woodcutter",
+        "topic": "panchatantra",
+        "value": "telling the truth after doing something wrong",
+        "beats": [
+            "A poor woodcutter was chopping by a river when his axe slipped out "
+            "of his hands and SPLASH, straight into the deep water. It was the "
+            "only one he had. How do you think he felt?",
+            "A river spirit rose up holding an axe made of solid gold. Is this "
+            "yours, she asked. He looked at it for a long moment. What do you "
+            "think he said?",
+            "He said no. That is not mine. So she went down and came up with a "
+            "silver one, and he said no again. Why do you think he kept saying no "
+            "to the shiny ones?",
+            "Then she brought up his old iron axe, and he said YES, that is mine! "
+            "And she was so pleased that she gave him all three. Do you think he "
+            "expected that?",
+        ],
+        "moral": "telling the truth when a lie would pay better",
+    },
+    "ant_and_grasshopper": {
+        "title": "The Ant and the Grasshopper",
+        "topic": "tiny",
+        "value": "waiting patiently for something good",
+        "beats": [
+            "All summer a grasshopper sang and hopped in the sunshine, while a "
+            "line of ants marched past carrying seeds, one grain at a time, over "
+            "and over. Which one would you rather have been?",
+            "Come and play, said the grasshopper. Why are you working on a "
+            "beautiful day like this? The ants said, we are getting ready for "
+            "winter. What do you think they meant?",
+            "Then the cold came. There were no leaves and no seeds anywhere, and "
+            "the grasshopper had nothing at all to eat. What do you think he did "
+            "next?",
+            "He knocked on the ants' door. They were warm inside with all their "
+            "seeds stacked up. Do you think the ants should have shared with him?",
+        ],
+        "moral": "a bit of work now buys a lot of comfort later",
+    },
+    "golden_goose": {
+        "title": "The Goose and the Golden Egg",
+        "topic": "animals",
+        "value": "why being greedy leaves you with nothing",
+        "beats": [
+            "A farmer had an ordinary grey goose, and one morning she laid an egg "
+            "made of solid GOLD. And then another one the next day, and another "
+            "one after that. What would you do with a goose like that?",
+            "He sold them and got richer and richer. But one egg a day started to "
+            "feel slow to him, and he began to wonder how many were inside her. "
+            "Do you think that was a good thing to wonder?",
+            "He decided there must be a whole pile of gold in there, and he could "
+            "have it all at once instead of waiting. How much gold do you think "
+            "was really inside her?",
+            "He cut the goose open, and there was nothing inside but goose. No "
+            "gold, and no more eggs ever again. What should he have done instead?",
+        ],
+        "moral": "wanting it all at once can lose you what you already had",
+    },
+    "wind_and_sun": {
+        "title": "The Wind and the Sun",
+        "topic": "weather",
+        "value": "being kind to somebody smaller",
+        "beats": [
+            "The wind and the sun had an argument about which of them was "
+            "stronger. They saw a man walking along in a warm coat, and the wind "
+            "said, whoever gets that coat off him wins. Who do you think would win?",
+            "The wind went first. He blew and blew, harder and harder, until "
+            "hats flew off and trees bent over. What do you think the man did "
+            "with his coat?",
+            "He gripped it and pulled it tighter and tighter, until the wind gave "
+            "up completely, all puffed out. Then the sun said, my turn. What do "
+            "you think the sun did?",
+            "He just shone, gently and warmly. And after a minute the man got "
+            "hot, smiled, and took his coat off himself. Why did being gentle "
+            "work when being strong did not?",
+        ],
+        "moral": "gentle gets you further than forceful",
+    },
+    "elephant_and_friends": {
+        "title": "The Elephant and the Friends",
+        "topic": "animals",
+        "value": "being kind to somebody smaller",
+        "beats": [
+            "A new elephant came to the forest and wanted a friend. He asked the "
+            "monkey, who said, you are too big to swing. He asked the rabbit, who "
+            "said, you are too big for my burrow. How do you think he felt?",
+            "Nobody wanted him because of his size, and he sat down all by "
+            "himself. Have you ever been left out of something?",
+            "Then a tiger came into the forest and started chasing everybody, and "
+            "they all ran and hid. Who do you think could help them now?",
+            "The elephant walked over and gave that tiger one enormous shove, and "
+            "it ran away and never came back. Suddenly everybody wanted to be his "
+            "friend. Do you think they were right to say no at the start?",
+        ],
+        "moral": "the thing that makes somebody different is often what helps you",
+    },
+    "blue_jackal": {
+        "title": "The Blue Jackal",
+        "topic": "panchatantra",
+        "value": "owning up to a mistake",
+        "beats": [
+            "A jackal was being chased through a village and he jumped into a big "
+            "tub to hide. It was full of blue dye, and when he climbed out he was "
+            "BRIGHT BLUE all over. What would you do if that happened to you?",
+            "Back in the forest, no animal had ever seen anything blue before, "
+            "and they were terrified. So the jackal said, I have been sent to be "
+            "your king! Do you think they believed him?",
+            "They did. He sat on a rock and everybody brought him food, and he "
+            "never told anybody the truth. Then one night, far away, he heard the "
+            "other jackals howling. Why do you think that was so hard for him?",
+            "He forgot himself completely and howled back. And every animal knew "
+            "instantly he was just a jackal, and chased him out. What should he "
+            "have done on the very first day?",
+        ],
+        "moral": "pretending to be something you are not never lasts",
+    },
+    "bundle_of_sticks": {
+        "title": "The Bundle of Sticks",
+        "topic": "panchatantra",
+        "value": "being fair when it costs you",
+        "beats": [
+            "An old farmer had four sons who argued about absolutely everything, "
+            "every single day. It made him very sad. Do you ever argue with "
+            "somebody in your family?",
+            "So one day he gave each of them one thin stick and said, snap it. "
+            "And they all snapped theirs straight away, easily. Why do you think "
+            "he asked them to do that?",
+            "Then he tied four sticks together into a bundle and passed it round, "
+            "and asked each of them to snap that instead. What do you think "
+            "happened?",
+            "Not one of them could, however hard they pulled. And he said, that "
+            "is you four. What do you think he meant by that?",
+        ],
+        "moral": "together you are much harder to break",
+    },
+    "monkey_and_caps": {
+        "title": "The Monkeys and the Caps",
+        "topic": "animals",
+        "value": "not giving up when something is difficult",
+        "beats": [
+            "A cap seller carried a big basket of caps to market, and on the way "
+            "he fell asleep under a tree. When he woke up, the basket was "
+            "completely empty. Where do you think all the caps went?",
+            "He looked up, and every single monkey in that tree was wearing one "
+            "of his caps. He shouted at them, and they all shouted back at him. "
+            "What would you try next?",
+            "He waved his arms, and every monkey waved back. He jumped, and they "
+            "jumped. They copied absolutely everything he did. Ooh, does that "
+            "give you an idea?",
+            "He pulled his OWN cap off and threw it on the ground, and every "
+            "monkey did exactly the same. He picked them all up and walked to "
+            "market. How did copying help him?",
+        ],
+        "moral": "when shouting fails, thinking works",
+    },
+    "talkative_tortoise": {
+        "title": "The Talkative Tortoise",
+        "topic": "panchatantra",
+        "value": "being brave when you are frightened",
+        "beats": [
+            "A tortoise lived in a pond with two goose friends, and he talked and "
+            "talked and talked, all day long. Then one summer the pond began to "
+            "dry right up. How would YOU get a tortoise to a new lake?",
+            "The geese said, we will carry you to a new lake. Hold this stick in "
+            "your mouth and we will hold each end. But do NOT open your mouth. "
+            "Why do you think they said that?",
+            "Up they went, high over the villages, and people looked up and "
+            "laughed and pointed at the strange flying tortoise. What do you "
+            "think the tortoise wanted to do?",
+            "He wanted to tell them off. And the second he opened his mouth to "
+            "do it, down he went. Why is stopping yourself sometimes harder than "
+            "being brave?",
+        ],
+        "moral": "knowing when not to speak",
+    },
+    "milkmaid": {
+        "title": "The Milkmaid's Pail",
+        "topic": "animals",
+        "value": "waiting patiently for something good",
+        "beats": [
+            "A girl was walking to market with a big pail of milk balanced on her "
+            "head, and she started planning. With this money I will buy some "
+            "hens, she thought. What would you buy first?",
+            "And the hens will lay eggs, and I will sell the eggs and buy a "
+            "beautiful dress. And in that dress, everyone at the fair will look "
+            "at me! Which bit of that plan would you have done first?",
+            "And when they look at me, she thought, I shall toss my head like "
+            "THIS. Ooh. Can you guess what happened when she tossed her head?",
+            "The pail went straight off and all the milk soaked into the road. No "
+            "milk, no hens, no dress. What could she have done differently?",
+        ],
+        "moral": "do not spend what you have not got yet",
+    },
+    "stone_soup": {
+        "value": "sharing, even when it is hard",
+        "title": "Stone Soup",
+        "topic": "panchatantra",
+        "beats": [
+            "A hungry traveller came to a village where nobody would give him "
+            "anything, because everyone was hiding what little food they had. So "
+            "he put a pot of water on a fire and dropped in a stone. Why do you "
+            "think he did that?",
+            "People came to look. I am making stone soup, he said, and it is "
+            "delicious. Although it would be even better with one small onion. "
+            "What do you think happened next?",
+            "Somebody fetched an onion. Then he said it would be perfect with a "
+            "carrot or two, and somebody fetched those, and then somebody else "
+            "brought a handful of rice. Do you see what he was doing?",
+            "By the evening the whole village sat down and ate the best soup any "
+            "of them had had for months, and everybody had helped make it. Was "
+            "the magic really in the stone?",
+        ],
+        "moral": "everyone eats when everyone puts something in",
+    },
+    "punyakoti": {
+        "value": "keeping a promise",
+        "title": "The Cow Who Came Back",
+        "topic": "animals",
+        "beats": [
+            "A cow was grazing far from home when a hungry tiger stepped out in "
+            "front of her and said, now I am going to eat you. What would you "
+            "want to say to that tiger?",
+            "She said, please, my calf is waiting for me and he has had no milk. "
+            "Let me feed him and say goodbye, and I promise I will come straight "
+            "back. Do you think the tiger believed her?",
+            "He let her go. She fed her calf, and told him to be good, and then "
+            "she turned round and walked all the way back to the tiger. Why do "
+            "you think she went back?",
+            "And the tiger was so astonished that anybody would keep a promise "
+            "like that, he could not do it. He let her go home. What do you think "
+            "changed his mind?",
+        ],
+        "moral": "a promise is still a promise when it costs you everything",
+    },
     "two_cats_and_monkey": {
+        "value": "being fair when it costs you",
         "title": "The Two Cats and the Monkey",
         "topic": "panchatantra",
         "beats": [
@@ -430,6 +708,16 @@ def _remember_heard(key: str) -> None:
         )
     except Exception as e:
         logger.error(f"story state write failed: {e}")
+
+
+def pick_by_value(value: str, heard: list[str] | None = None) -> str | None:
+    """A story he has not heard that carries this value, or None if they are all
+    used up — at which point the Character dimension invents a fresh one."""
+    used = set(heard if heard is not None else _heard())
+    for key, data in CATALOGUE.items():
+        if data.get("value") == value and key not in used:
+            return key
+    return None
 
 
 def pick(week_topic_key: str | None = None) -> str:

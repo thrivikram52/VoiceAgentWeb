@@ -242,14 +242,27 @@ class SessionManager:
         a child who gets warmed up for a story has already been told it is a
         lesson."""
         value = story._pick(story.VALUES, "value")
+
+        # The written classics FIRST. Eighteen stories that have been told to
+        # children for two thousand years beat anything invented this afternoon,
+        # and the measured gap was not close: the invented ones passed their
+        # checks but the causality was thin and the endings limp.
+        key = story.pick_by_value(value)
+        if key:
+            logger.info(f"telling {key} for: {value}")
+            self._story = story.Story(key)
+            return [self._story.step("")]
+
+        # He has heard every story for this value. Now invention earns its keep —
+        # it is what stops the library running out.
         data = await story.invent(self.llm, value)
         if data:
-            logger.info(f"invented '{data['title']}' for: {value}")
+            logger.info(f"library exhausted for '{value}', invented '{data['title']}'")
             self._story = story.Story("invented", data)
         else:
-            key = story.pick(week["key"] if week else None)
-            logger.info(f"invention rejected, telling the written {key}")
-            self._story = story.Story(key)
+            fallback = story.pick(week["key"] if week else None)
+            logger.info(f"invention rejected, retelling {fallback}")
+            self._story = story.Story(fallback)
         return [self._story.step("")]
 
     async def _open_with_his_day(self, knows: str) -> list[str]:
