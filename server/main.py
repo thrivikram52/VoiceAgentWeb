@@ -384,7 +384,7 @@ async def websocket_endpoint(ws: WebSocket):
 
     # ChuChu speaks first, rather than presenting a child with a silent screen
     # and the job of thinking of something to say.
-    await session.open_talk()
+    session.open_talk()
 
     try:
         while True:
@@ -410,7 +410,7 @@ async def websocket_endpoint(ws: WebSocket):
                         except Exception:
                             logger.error("image frame was not valid base64")
                             continue
-                        await session.handle_image(raw)
+                        session.handle_image(raw)
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:

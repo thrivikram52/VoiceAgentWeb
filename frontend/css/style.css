@@ -164,26 +164,64 @@ body[data-state="speaking"]  .chu    { animation: lean 1.5s ease-in-out infinite
    7-year-old's thumb (48px is the floor), quiet enough that it never competes
    with the squirrel for attention. */
 .cam {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    min-height: 48px;
-    padding: .55rem 1.1rem;
-    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    width: 56px;                    /* comfortably past the 44px tap minimum */
+    height: 56px;
+    border-radius: 50%;
     background: rgba(241, 231, 211, .07);
     border: 1px solid rgba(242, 169, 59, .35);
-    color: var(--dim);
-    font-family: var(--display);
-    font-size: .95rem;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: transform .15s ease, background .15s ease;
 }
 .cam[hidden] { display: none; }
-.cam:active { transform: scale(.95); background: rgba(242, 169, 59, .18); }
-.cam span[aria-hidden] { font-size: 1.3rem; }
-.cam.busy { opacity: .5; pointer-events: none; }
-.cam.busy .cam-label::after { content: " …"; }
+.cam:active { transform: scale(.92); background: rgba(242, 169, 59, .18); }
+.cam span[aria-hidden] { font-size: 1.6rem; line-height: 1; }
+.cam.busy { opacity: .45; pointer-events: none; }
+
+/* The viewfinder. Two controls, both icons, nothing to read. */
+.viewfinder {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: #000;
+}
+.viewfinder[hidden] { display: none; }
+#cam-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;              /* fill the phone, never letterbox */
+}
+.vf-close, .vf-shoot {
+    position: absolute;
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.vf-close {
+    top: calc(1rem + env(safe-area-inset-top, 0px));
+    right: 1rem;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .45);
+    color: #fff;
+    font-size: 1.3rem;
+}
+/* Deliberately enormous and dead centre: the one thing he is here to do, and
+   the one he can hit without looking at the screen edge. */
+.vf-shoot {
+    bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, .35);
+}
+.vf-shoot:active { transform: translateX(-50%) scale(.9); }
 
 /* ---------- "you got that right" ---------- */
 

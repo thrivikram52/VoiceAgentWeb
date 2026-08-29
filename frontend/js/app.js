@@ -29,6 +29,8 @@ const levelBar = document.getElementById("audio-level-bar");
 const stageEl = document.querySelector(".stage");
 const camBtn = document.getElementById("cam-btn");
 const camInput = document.getElementById("cam-input");
+const viewfinder = document.getElementById("viewfinder");
+const camVideo = document.getElementById("cam-video");
 
 let isActive = false;
 let currentAssistantEl = null;
@@ -142,18 +144,71 @@ function shrink(file, maxSide = 768) {
     });
 }
 
-camInput.addEventListener("change", async () => {
-    const file = camInput.files && camInput.files[0];
-    camInput.value = "";              // so showing the same photo twice still fires
-    if (!file || !isActive) return;
-    camBtn.classList.add("busy");
+let camStream = null;
+
+async function openCamera() {
+    // Our own viewfinder rather than the file input, whose iOS flow ends on a
+    // "Retake / Use Photo" screen: two words to read and a decision he did not
+    // ask for, in an app built so a 7-year-old never has to read anything.
     try {
-        socket.sendImage(await shrink(file));
+        camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } }, audio: false,
+        });
     } catch (err) {
-        console.error("could not read the picture:", err);
-    } finally {
-        setTimeout(() => camBtn.classList.remove("busy"), 1200);
+        // Refused, or an older iOS. Fall back to the native picker — a clumsy
+        // way to show ChuChu something beats no way at all.
+        console.warn("no viewfinder, using the picker:", err);
+        camInput.click();
+        return;
     }
+    camVideo.srcObject = camStream;
+    viewfinder.hidden = false;
+}
+
+function closeCamera() {
+    viewfinder.hidden = true;
+    if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());   // the light must go off
+        camStream = null;
+    }
+    camVideo.srcObject = null;
+}
+
+/** Shrink whatever we captured. A phone frame is far bigger than the 768px the
+ *  vision model sees, and the big version would block the audio socket. */
+function toJpeg(source, w, h, maxSide = 768) {
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.72).split(",")[1];
+}
+
+function shoot() {
+    if (!camStream || !isActive) return closeCamera();
+    const jpeg = toJpeg(camVideo, camVideo.videoWidth, camVideo.videoHeight);
+    closeCamera();                       // straight back to ChuChu, no confirming
+    camBtn.classList.add("busy");
+    socket.sendImage(jpeg);
+    setTimeout(() => camBtn.classList.remove("busy"), 1500);
+}
+
+camBtn.addEventListener("click", openCamera);
+document.getElementById("cam-shoot").addEventListener("click", shoot);
+document.getElementById("cam-close").addEventListener("click", closeCamera);
+
+// Only reached when getUserMedia was refused and the native picker ran instead.
+camInput.addEventListener("change", () => {
+    const file = camInput.files && camInput.files[0];
+    camInput.value = "";
+    if (!file || !isActive) return;
+    const img = new Image();
+    img.onload = () => {
+        socket.sendImage(toJpeg(img, img.width, img.height));
+        URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
 });
 
 socket.onError = (msg) => {
@@ -213,6 +268,7 @@ function stopSession() {
     socket.disconnect();
     micBtn.classList.remove("active");
     camBtn.hidden = true;
+    closeCamera();                       // never leave the camera on after a stop
     hintEl.textContent = "tap to talk";
     isActive = false;
     levelBar.style.width = "0%";

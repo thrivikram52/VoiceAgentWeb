@@ -35,15 +35,14 @@
                 <span class="chu-hint">tap to talk</span>
             </button>
 
-            <!-- Show ChuChu something. A plain file input with capture= opens the
-                 iPhone camera directly — no getUserMedia, no video stream, no
-                 second permission prompt, and it works inside a home-screen app.
-                 Hidden, with the label as the button, because the native input
-                 cannot be styled and a 7-year-old needs one obvious target. -->
-            <label id="cam-btn" class="cam" for="cam-input" hidden>
+            <!-- Show ChuChu something. Our own viewfinder rather than the file
+                 input, which hands the child Apple's "Retake / Use Photo" screen
+                 — two words he must read and a decision he did not ask for. Here
+                 one tap takes it and sends it. The file input stays as the
+                 fallback for when getUserMedia is refused. -->
+            <button id="cam-btn" class="cam" aria-label="Show ChuChu something" hidden>
                 <span aria-hidden="true">📷</span>
-                <span class="cam-label">show ChuChu</span>
-            </label>
+            </button>
             <input id="cam-input" type="file" accept="image/*"
                    capture="environment" hidden>
 
@@ -70,6 +69,14 @@
                 <span class="engine" id="engine-note"></span>
             </div>
         </details>
+    </div>
+
+    <!-- The viewfinder. Icons only: a big circle to take it, a cross to leave.
+         No text anywhere, because nothing here needs reading. -->
+    <div id="viewfinder" class="viewfinder" hidden>
+        <video id="cam-video" playsinline muted autoplay></video>
+        <button id="cam-close" class="vf-close" aria-label="Close the camera">✕</button>
+        <button id="cam-shoot" class="vf-shoot" aria-label="Take the picture"></button>
     </div>
 
     <!-- Order matters and there is no module system: app.js uses AudioManager and

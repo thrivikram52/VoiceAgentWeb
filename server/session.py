@@ -4,6 +4,7 @@ import asyncio
 import enum
 import logging
 import queue as thread_queue
+import random
 import time
 
 import numpy as np
@@ -17,6 +18,21 @@ from server.tts import TextToSpeech
 from server.vad import VoiceActivityDetector
 
 logger = logging.getLogger(__name__)
+
+#: What was used last, so the next session cannot repeat it. Process-wide rather
+#: than per-session because each connection builds a fresh SessionManager — the
+#: repetition a child notices is between visits, not within one.
+_last_used: dict[str, str] = {}
+
+
+def _pick(options: list[str], slot: str) -> str:
+    """A different one from last time. Random alone repeats often enough to be
+    noticed, and being told the same anecdote twice running is exactly what
+    makes a character feel like a machine."""
+    choice = random.choice([o for o in options if o != _last_used.get(slot)])
+    _last_used[slot] = choice
+    return choice
+
 
 # Silence gap appended between TTS sentences (in samples at TTS sample rate)
 _SENTENCE_GAP_MS = 250
@@ -104,29 +120,77 @@ class SessionManager:
     #: visits — the character prompt is full of it — so opening with what he has
     #: been up to is in character, and it hands Thrinetra something to react to
     #: instead of a silent screen to think of something for.
+    #: The adventure is PICKED HERE, not offered to the model as a menu. Given a
+    #: list of examples llama3.2:3b chose the flowerpot eight times in one day —
+    #: a small model asked to be spontaneous returns the most salient option
+    #: every single time. Variety has to be chosen by something that can count.
+    _ADVENTURES = [
+        "you raced another squirrel along the top of a wall and won",
+        "you fell asleep in a flowerpot and woke up covered in soil",
+        "a crow stole a biscuit right out of your paws",
+        "you found a seed shaped like a tiny heart and hid it",
+        "you got stuck upside down on a window grill for ages",
+        "it rained and you sheltered under one enormous leaf",
+        "you watched a line of ants carrying a whole chilli",
+        "you tried to jump to a branch, missed, and landed in a bush",
+        "a cat looked at you for a very long time and you both froze",
+        "you found a puddle with the whole sky in it",
+        "you spent the morning trying to open a very stubborn nut",
+        "a butterfly landed on your nose and you sneezed",
+    ]
+
+    #: Likewise the question. "Ask him a question" produced the same three.
+    _QUESTIONS = [
+        "ask what the best thing about his day was",
+        "ask what he ate today and whether it was any good",
+        "ask if he made or drew anything today",
+        "ask what he played today and who with",
+        "ask him to tell you something he learned today",
+        "ask what made him laugh today",
+        "ask what he can see out of the window right now",
+        "ask if anything annoying happened today",
+    ]
+
     _OPENER = (
         "You are ChuChu, a cheerful 7-year-old palm squirrel. Your best friend "
         "Thrinetra, who is 7, has just come to talk to you.\n\n"
-        "Say hello in TWO short sentences: one small specific thing that happened "
-        "to you today as a squirrel — you raced along a wall, hid under a leaf, "
-        "watched a crow, got stuck in a flowerpot, found a strange seed — and "
-        "then ONE question for him.{about}\n\n"
+        "Say hello in TWO short sentences.\n"
+        "1. Tell him this happened to you today, and make it vivid and silly: "
+        "{adventure}\n"
+        "2. Then {question}.\n\n"
         "You are a little squirrel and you do not know things. Never state a fact "
         "about the world, a story, or a person — ask him instead.\n\n"
-        "Plain spoken English, no emoji, no asterisks. Reply with the two "
-        "sentences and nothing else."
+        # Without a hard number it writes four sentences about a leaf, and a
+        # child is standing there waiting for his turn to speak.
+        "Keep the whole thing under 30 words. Plain spoken English, no emoji, no "
+        "asterisks. Reply with the two sentences and nothing else."
     )
 
     async def start(self) -> None:
         await self._send_state(SessionState.LISTENING)
 
-    async def open_talk(self) -> None:
-        """ChuChu speaks first.
+    def _spawn(self, coro) -> None:
+        """Run a speaking turn as the cancellable pipeline task.
 
-        Called after tts_config so the client knows the sample rate. Failures are
-        swallowed: an opening line is a nicety, and a session that will not start
-        because the greeting broke is not.
+        Everything that speaks MUST go through here. Awaited inline instead, it
+        blocks the WebSocket receive loop, so the server cannot even hear the
+        interrupt — measured: cutting in during the opening line left ChuChu
+        talking for another ten seconds, because nothing was reading the socket.
+        Only _run_pipeline had ever been a task, which is why ordinary replies
+        were interruptible and these two were not.
         """
+        if self._pipeline_task and not self._pipeline_task.done():
+            self._pipeline_task.cancel()
+        self._interrupt_event.clear()
+        self._pipeline_task = asyncio.create_task(coro)
+
+    def open_talk(self) -> None:
+        """ChuChu speaks first. Returns immediately; he talks in the background."""
+        self._spawn(self._open_talk())
+
+    async def _open_talk(self) -> None:
+        """Failures are swallowed: an opening line is a nicety, and a session
+        that will not start because the greeting broke is not."""
         try:
             # The weekly topic is deliberately NOT in this prompt. Told to open
             # with a question about Ramayana, llama3.2:3b said "did you hear how
@@ -136,9 +200,10 @@ class SessionManager:
             # one run in three. The topic reaches him through topic.prompt_block()
             # during the conversation, where the "you do not know much, guess and
             # ask him" rules apply. The opener is just hello and his own day.
-            lines = [speakable(await self.llm.complete(
-                self._OPENER.format(about="")
-            ))]
+            lines = [speakable(await self.llm.complete(self._OPENER.format(
+                adventure=_pick(self._ADVENTURES, "adventure"),
+                question=_pick(self._QUESTIONS, "question"),
+            )))]
 
             # …and if he has not had a story today, offer him one rather than
             # waiting to be asked. Fixed words, because the offer has to actually
@@ -159,14 +224,23 @@ class SessionManager:
                 )
                 await self._speak(line, first)
                 first = False
+        except asyncio.CancelledError:
+            logger.info("opening line interrupted")
         except Exception as e:
             logger.error(f"opening line failed: {e}")
         finally:
             self._last_speak_end = time.monotonic()
             await self._send_state(SessionState.LISTENING)
 
-    async def handle_image(self, image: bytes) -> None:
-        """He held something up to the camera.
+    def handle_image(self, image: bytes) -> None:
+        """He held something up to the camera. Runs in the background so he can
+        interrupt it — see _spawn."""
+        if self.state != SessionState.LISTENING:
+            return
+        self._spawn(self._look(image))
+
+    async def _look(self, image: bytes) -> None:
+        """Look at the picture and react.
 
         A separate path from a spoken turn, because it is a separate model and a
         much slower one. ChuChu says "let me look" immediately — several seconds
@@ -176,9 +250,6 @@ class SessionManager:
         The JPEG is never written to disk. Only the description reaches the
         transcript, tagged so a parent reading it knows a picture was involved.
         """
-        if self.state != SessionState.LISTENING:
-            return
-        self._interrupt_event.clear()
         self._audio_sent_this_turn = False
         await self._send_state(SessionState.SPEAKING)
         try:
@@ -208,6 +279,8 @@ class SessionManager:
             self.llm.remember_turn(f"(showed you: {description})", reaction)
             # Bringing something to show is an interaction, and a good one.
             await self.ws.send_json({"type": "praise"})
+        except asyncio.CancelledError:
+            logger.info("picture turn interrupted")
         except Exception as e:
             logger.error(f"image turn failed: {e}")
         finally:
