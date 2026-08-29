@@ -25,7 +25,7 @@ from server import prompts
 
 logger = logging.getLogger(__name__)
 
-STATE = "dimensions.json"
+_FILE = "dimensions.json"
 
 CURIOSITY = "curiosity"
 CHARACTER = "character"
@@ -33,9 +33,9 @@ COMMUNICATION = "communication"
 ALL = (CURIOSITY, CHARACTER, COMMUNICATION)
 
 
-def _read() -> dict:
+def _read(kid) -> dict:
     try:
-        return json.loads(pathlib.Path(STATE).read_text())
+        return json.loads(kid.path(_FILE).read_text())
     except FileNotFoundError:
         return {}
     except Exception as e:
@@ -43,13 +43,13 @@ def _read() -> dict:
         return {}
 
 
-def next_one(weights: dict[str, int] | None = None) -> str:
+def next_one(kid, weights: dict[str, int] | None = None) -> str:
     """The dimension this session opens on. Records it, so the next one differs.
 
     `weights` lets a parent lean the mix — three parts communication in a shy
     week — without ever letting one dimension win outright.
     """
-    state = _read()
+    state = _read(kid)
     last = state.get("last")
     pool = [d for d in ALL if d != last] or list(ALL)
     if weights:
@@ -59,7 +59,7 @@ def next_one(weights: dict[str, int] | None = None) -> str:
     counts = state.get("counts", {})
     counts[chosen] = counts.get(chosen, 0) + 1
     try:
-        pathlib.Path(STATE).write_text(
+        kid.path(_FILE).write_text(
             json.dumps({"last": chosen, "counts": counts}, indent=2)
         )
     except Exception as e:
@@ -67,9 +67,9 @@ def next_one(weights: dict[str, int] | None = None) -> str:
     return chosen
 
 
-def counts() -> dict[str, int]:
+def counts(kid) -> dict[str, int]:
     """How the three have actually been split, for the parent's digest."""
-    return _read().get("counts", {})
+    return _read(kid).get("counts", {})
 
 
 # --------------------------------------------------------------------------

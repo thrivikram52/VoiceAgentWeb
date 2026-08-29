@@ -25,7 +25,7 @@ from server import prompts
 
 logger = logging.getLogger(__name__)
 
-STATE = "playtime.json"
+_FILE = "playtime.json"
 
 #: Turns further apart than this are not one continuous stretch — he wandered
 #: off. Short enough that a real break counts, long enough that thinking about
@@ -33,9 +33,9 @@ STATE = "playtime.json"
 _GAP_S = 90
 
 
-def _read() -> dict:
+def _read(kid) -> dict:
     try:
-        return json.loads(pathlib.Path(STATE).read_text())
+        return json.loads(kid.path(_FILE).read_text())
     except FileNotFoundError:
         return {}
     except Exception as e:
@@ -43,14 +43,14 @@ def _read() -> dict:
         return {}
 
 
-def _write(state: dict) -> None:
+def _write(kid, state: dict) -> None:
     try:
-        pathlib.Path(STATE).write_text(json.dumps(state, indent=2))
+        kid.path(_FILE).write_text(json.dumps(state, indent=2))
     except Exception as e:
         logger.error(f"playtime write failed: {e}")
 
 
-def tick(config, now: float | None = None) -> dict:
+def tick(kid, config, now: float | None = None) -> dict:
     """Call once per turn. Returns the current stretch and whether to nudge.
 
     Returns ``{"stretch_s": float, "nudge": bool, "today_s": float}``. ``nudge``
@@ -60,7 +60,7 @@ def tick(config, now: float | None = None) -> dict:
     """
     now = now if now is not None else time.time()
     today = datetime.date.today().isoformat()
-    state = _read()
+    state = _read(kid)
 
     if state.get("date") != today:
         state = {"date": today, "today_s": 0.0, "stretch_s": 0.0,
@@ -87,7 +87,7 @@ def tick(config, now: float | None = None) -> dict:
         state["nudged"] = True
         logger.info(f"break nudge at {state['stretch_s'] / 60:.1f} min of play")
 
-    _write(state)
+    _write(kid, state)
     return {"stretch_s": state["stretch_s"], "today_s": state["today_s"],
             "nudge": nudge}
 
@@ -99,7 +99,7 @@ def tick(config, now: float | None = None) -> dict:
 #: with one job lands every time. Measured, not assumed — see docs/architecture.md.
 
 
-async def farewell(llm, week_topic: str | None = None) -> str:
+async def farewell(llm, kid, week_topic: str | None = None) -> str:
     """ChuChu's own reason for going, and an errand to take with him.
 
     The errand is the point. "Go and do something else" is a dismissal; "count the
@@ -108,4 +108,5 @@ async def farewell(llm, week_topic: str | None = None) -> str:
     to say.
     """
     about = f", ideally something to do with {week_topic}" if week_topic else ""
-    return await llm.complete(prompts.get("breaks/farewell", about=about))
+    return await llm.complete(prompts.get("breaks/farewell", about=about,
+                                          **kid.vars()))

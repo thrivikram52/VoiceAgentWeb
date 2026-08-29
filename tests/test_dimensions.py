@@ -5,39 +5,33 @@ import pytest
 from server import curiosity, dimensions, prompts, story
 
 
-@pytest.fixture
-def clean(tmp_path, monkeypatch):
-    monkeypatch.setattr(dimensions, "STATE", str(tmp_path / "dimensions.json"))
-    monkeypatch.setattr(curiosity, "STATE", str(tmp_path / "curiosity.json"))
-
-
 class TestRotation:
-    def test_never_the_same_twice_running(self, clean):
+    def test_never_the_same_twice_running(self, kid):
         """The rule that makes it a rotation rather than a coin toss."""
-        seen = [dimensions.next_one() for _ in range(40)]
+        seen = [dimensions.next_one(kid) for _ in range(40)]
         assert not any(a == b for a, b in zip(seen, seen[1:]))
 
-    def test_all_three_come_round(self, clean):
-        assert set(dimensions.next_one() for _ in range(40)) == set(dimensions.ALL)
+    def test_all_three_come_round(self, kid):
+        assert set(dimensions.next_one(kid) for _ in range(40)) == set(dimensions.ALL)
 
-    def test_it_survives_closing_the_app(self, clean):
+    def test_it_survives_closing_the_app(self, kid):
         """A session is one WebSocket, and a 7-year-old opens forty an evening.
         In memory, "never twice running" would mean nothing at all."""
-        first = dimensions.next_one()
+        first = dimensions.next_one(kid)
         # nothing kept in memory — a brand new read, as after a reconnect
-        assert dimensions._read()["last"] == first
-        assert dimensions.next_one() != first
+        assert dimensions._read(kid)["last"] == first
+        assert dimensions.next_one(kid) != first
 
-    def test_a_parent_can_lean_the_mix(self, clean):
-        heavy = [dimensions.next_one({"communication": 8}) for _ in range(60)]
+    def test_a_parent_can_lean_the_mix(self, kid):
+        heavy = [dimensions.next_one(kid, {"communication": 8}) for _ in range(60)]
         talk = heavy.count(dimensions.COMMUNICATION)
         assert talk > len(heavy) / 3          # leaned…
         assert set(heavy) == set(dimensions.ALL)   # …but nothing is shut out
 
-    def test_the_split_is_reportable(self, clean):
+    def test_the_split_is_reportable(self, kid):
         for _ in range(9):
-            dimensions.next_one()
-        assert sum(dimensions.counts().values()) == 9
+            dimensions.next_one(kid)
+        assert sum(dimensions.counts(kid).values()) == 9
 
 
 class TestCuriosity:
@@ -49,25 +43,25 @@ class TestCuriosity:
                 assert len(answer.split()) >= 12, question   # a real explanation
                 assert not question.endswith("?")            # ChuChu adds the tone
 
-    def test_it_prefers_the_weeks_topic(self, clean):
-        question, _ = curiosity.pick("space")
+    def test_it_prefers_the_weeks_topic(self, kid):
+        question, _ = curiosity.pick(kid, "space")
         assert question in [q for q, _ in curiosity.BANK["space"]]
 
-    def test_it_does_not_ask_the_same_wonder_twice(self, clean):
-        first, _ = curiosity.pick("ocean")
-        curiosity.note_asked(first)
-        assert curiosity.pick("ocean")[0] != first
+    def test_it_does_not_ask_the_same_wonder_twice(self, kid):
+        first, _ = curiosity.pick(kid, "ocean")
+        curiosity.note_asked(kid, first)
+        assert curiosity.pick(kid, "ocean")[0] != first
 
-    def test_asking_never_leaks_the_answer(self):
+    def test_asking_never_leaks_the_answer(self, kid):
         """Step one exists to get a guess. An answer in the question kills it."""
-        prompt = curiosity.ask_prompt("why do you think the Earth does not fall down")
+        prompt = curiosity.ask_prompt(kid, "why do you think the Earth does not fall down")
         assert "Do NOT answer it" in prompt
 
-    def test_telling_hands_over_the_true_answer_verbatim(self):
-        prompt = curiosity.tell_prompt("why is the sky blue", "The air scatters blue.",
+    def test_telling_hands_over_the_true_answer_verbatim(self, kid):
+        prompt = curiosity.tell_prompt(kid, "why is the sky blue", "The air scatters blue.",
                                        "because it is made of water")
         assert "The air scatters blue." in prompt
-        assert "Never say he is wrong" in prompt
+        assert "Never say it is wrong" in prompt
         assert "Do not add any fact" in prompt
 
 
@@ -92,13 +86,13 @@ class TestCharacterStories:
                       "whole tree and they both got there at the same moment. "
                       "What do you think happens next?"] * 4})
 
-    def test_an_invented_story_is_told_like_any_other(self):
+    def test_an_invented_story_is_told_like_any_other(self, kid):
         """Invented once, then FROZEN — spoken word for word like the written
         ones. The failure was never that a model wrote it, it was that a model
         wrote it during the telling."""
         data = {"title": "The Guava", "topic": "invented", "moral": "sharing",
                 "beats": [f"beat {i} and a question?" for i in range(4)]}
-        s = story.Story("invented", data)
+        s = story.Story(kid, "invented", data)
         assert [s.step("") for _ in range(4)] == data["beats"]
 
 

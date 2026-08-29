@@ -13,3 +13,7 @@ playtime.json
 stories.json
 dimensions.json
 curiosity.json
+# Per-child state. kids.json holds each child's key; kids/ holds their
+# conversations. Neither belongs in a repository that might be shared.
+kids.json
+kids/

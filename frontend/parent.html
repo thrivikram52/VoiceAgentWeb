@@ -17,6 +17,10 @@
     </nav>
 
     <main class="sheet">
+        <!-- Who this page is about. Hidden entirely when there is only one
+             child, because a picker of one is furniture. -->
+        <div id="who" class="who" hidden></div>
+
         <header class="masthead">
             <h1>The week</h1>
             <p id="dates" class="dek">loading…</p>
@@ -83,6 +87,44 @@
             <summary><span class="h">Next week</span><span class="tally" id="tally-topic"></span></summary>
             <p class="note">Picking a topic restarts the seven-day arc from day one.</p>
             <div class="picker" id="picker"></div>
+        </details>
+        <details class="card" id="add-card">
+            <summary><span class="h">Add a child</span><span class="tally">one time</span></summary>
+            <p class="note">Ninety seconds, once. At the end you get a link to put
+               on their phone — that link is how ChuChu knows who is talking, so
+               there is nothing for them to log into or read.</p>
+
+            <div class="form">
+                <label>Their name
+                    <input id="new-name" type="text" autocomplete="off" placeholder="Meera">
+                </label>
+                <label>Born
+                    <input id="new-born" type="month">
+                </label>
+                <label>Gender
+                    <select id="new-gender">
+                        <option value="girl">Girl</option>
+                        <option value="boy">Boy</option>
+                        <option value="other">Prefer not to say</option>
+                    </select>
+                </label>
+                <label>Two or three things they love right now
+                    <input id="new-loves" type="text" autocomplete="off"
+                           placeholder="dinosaurs, cricket, drawing">
+                </label>
+                <label>First week's subject
+                    <select id="new-topic"></select>
+                </label>
+                <button id="new-save" class="primary">Add</button>
+                <p id="new-status" class="note"></p>
+            </div>
+
+            <div id="new-link" class="newlink" hidden>
+                <p class="note">Open this on their phone, then Share → Add to Home
+                   Screen. Keep it private: the link <em>is</em> the key.</p>
+                <code id="new-url"></code>
+                <div id="new-qr" class="qr"></div>
+            </div>
         </details>
     </main>
 

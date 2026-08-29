@@ -8,6 +8,7 @@ without _by_speaker the digest reports the bot's growth as the child's.
 
 import datetime
 import json
+import pathlib
 
 import pytest
 
@@ -21,10 +22,10 @@ def _turn(day, hhmm, role, text):
 
 
 @pytest.fixture
-def week(tmp_path):
-    """Two sittings on Monday (12 minutes apart), one on Tuesday."""
-    folder = tmp_path / "transcripts"
-    folder.mkdir()
+def week_kid(kid):
+    """A child with two sittings on Monday (12 minutes apart) and one Tuesday."""
+    folder = pathlib.Path(kid.transcripts)
+    folder.mkdir(parents=True, exist_ok=True)
     lines = [
         _turn(MONDAY, "09:00", "user", "Why is the sky blue?"),
         _turn(MONDAY, "09:03", "assistant", "I think birds paint it!"),
@@ -40,26 +41,26 @@ def week(tmp_path):
         json.dumps(_turn(tuesday, "18:00", "user", "Hello")) + "\n"
         "this line is torn and must not kill the read\n"
     )
-    return str(folder)
+    return kid
 
 
 class TestCounting:
-    def test_sittings_split_on_a_gap(self, week):
-        _, by_day = review.load_week(week, days=7, end=MONDAY + datetime.timedelta(days=1))
+    def test_sittings_split_on_a_gap(self, week_kid):
+        _, by_day = review.load_week(week_kid.transcripts, days=7, end=MONDAY + datetime.timedelta(days=1))
         assert review._sittings(by_day[MONDAY]) == 2
 
-    def test_minutes_sum_the_sittings_not_the_span(self, week):
+    def test_minutes_sum_the_sittings_not_the_span(self, week_kid):
         """09:00-09:04 and 09:30-09:32 is 6 minutes, not the 32 between the ends."""
-        _, by_day = review.load_week(week, days=7, end=MONDAY + datetime.timedelta(days=1))
+        _, by_day = review.load_week(week_kid.transcripts, days=7, end=MONDAY + datetime.timedelta(days=1))
         assert review._minutes(by_day[MONDAY]) == 6.0
 
-    def test_a_lone_turn_still_counts_as_time(self, week):
+    def test_a_lone_turn_still_counts_as_time(self, week_kid):
         tuesday = MONDAY + datetime.timedelta(days=1)
-        _, by_day = review.load_week(week, days=7, end=tuesday)
+        _, by_day = review.load_week(week_kid.transcripts, days=7, end=tuesday)
         assert review._minutes(by_day[tuesday]) == review._MIN_SESSION
 
-    def test_questions_are_his_only(self, week):
-        _, by_day = review.load_week(week, days=7, end=MONDAY)
+    def test_questions_are_his_only(self, week_kid):
+        _, by_day = review.load_week(week_kid.transcripts, days=7, end=MONDAY)
         assert review._questions(by_day[MONDAY]) == ["Why is the sky blue?"]
 
     def test_the_same_question_asked_twice_is_listed_once(self):
@@ -67,9 +68,9 @@ class TestCounting:
             "Why is the sky blue?"
         ]
 
-    def test_a_torn_line_does_not_lose_the_day(self, week):
+    def test_a_torn_line_does_not_lose_the_day(self, week_kid):
         tuesday = MONDAY + datetime.timedelta(days=1)
-        _, by_day = review.load_week(week, days=7, end=tuesday)
+        _, by_day = review.load_week(week_kid.transcripts, days=7, end=tuesday)
         assert len(by_day[tuesday]) == 1
 
 
@@ -104,24 +105,24 @@ class TestAttribution:
 
 class TestBuild:
     @pytest.mark.asyncio
-    async def test_a_broken_judgement_still_yields_the_counting(self, week):
+    async def test_a_broken_judgement_still_yields_the_counting(self, week_kid):
         """The LLM is the unreliable half. Losing it must not lose the digest."""
 
         class Broken:
             async def complete(self, prompt, json_mode=False):
                 return "sorry, I am not going to answer that"
 
-        result = await review.build(Broken(), week, days=7,
+        result = await review.build(Broken(), week_kid, days=7,
                                     end=MONDAY + datetime.timedelta(days=1))
         assert result["counted"]["sittings"] == 3
         assert result["judged"] == {"explained": [], "mentions": 0,
                                     "missions": [], "flags": []}
 
     @pytest.mark.asyncio
-    async def test_an_empty_week_asks_the_model_nothing(self, tmp_path):
+    async def test_an_empty_week_asks_the_model_nothing(self, kid):
         class Never:
             async def complete(self, prompt, json_mode=False):
                 raise AssertionError("no transcript, nothing to judge")
 
-        result = await review.build(Never(), str(tmp_path), days=7, end=MONDAY)
+        result = await review.build(Never(), kid, days=7, end=MONDAY)
         assert result["counted"]["minutes"] == 0

@@ -34,7 +34,7 @@ from server import prompts
 
 logger = logging.getLogger(__name__)
 
-STATE = "curiosity.json"
+_FILE = "curiosity.json"
 
 #: (question he is asked, the true answer in child-sized words)
 #: Keyed by the same ten topics the parent picks from, so the week's choice
@@ -362,9 +362,9 @@ BANK: dict[str, list[tuple[str, str]]] = {
 }
 
 
-def _heard() -> list[str]:
+def _heard(kid) -> list[str]:
     try:
-        return json.loads(pathlib.Path(STATE).read_text()).get("asked", [])
+        return json.loads(kid.path(_FILE).read_text()).get("asked", [])
     except FileNotFoundError:
         return []
     except Exception as e:
@@ -372,18 +372,18 @@ def _heard() -> list[str]:
         return []
 
 
-def note_asked(question: str) -> None:
-    """Remember it so he is not asked the same wonder twice."""
-    asked = [q for q in _heard() if q != question] + [question]
+def note_asked(kid, question: str) -> None:
+    """Remember it so the same wonder is not asked twice."""
+    asked = [q for q in _heard(kid) if q != question] + [question]
     try:
-        pathlib.Path(STATE).write_text(json.dumps({"asked": asked[-60:]}, indent=2))
+        kid.path(_FILE).write_text(json.dumps({"asked": asked[-60:]}, indent=2))
     except Exception as e:
         logger.error(f"curiosity state write failed: {e}")
 
 
-def pick(topic_key: str | None = None) -> tuple[str, str]:
+def pick(kid, topic_key: str | None = None) -> tuple[str, str]:
     """An unasked question and its true answer, preferring the week's topic."""
-    asked = set(_heard())
+    asked = set(_heard(kid))
     pools = ([BANK[topic_key]] if topic_key in BANK else []) + list(BANK.values())
     for pool in pools:
         for question, answer in pool:
@@ -393,12 +393,12 @@ def pick(topic_key: str | None = None) -> tuple[str, str]:
     return BANK[topic_key or "mysteries"][0]
 
 
-def ask_prompt(question: str) -> str:
+def ask_prompt(kid, question: str) -> str:
     """Step one: ChuChu wonders it aloud. He must NOT answer it yet."""
-    return prompts.get("curiosity/ask", question=question)
+    return prompts.get("curiosity/ask", question=question, **kid.vars())
 
 
-def tell_prompt(question: str, answer: str, guess: str) -> str:
+def tell_prompt(kid, question: str, answer: str, guess: str) -> str:
     """Step two: he has guessed. Now, and only now, ChuChu tells him.
 
     The answer is handed over word for word rather than left to the model. Asked
@@ -406,7 +406,7 @@ def tell_prompt(question: str, answer: str, guess: str) -> str:
     confident wrong physics — the same reason the story beats are written down.
     """
     return prompts.get("curiosity/tell", question=question, answer=answer,
-                       guess=guess)
+                       guess=guess, **kid.vars())
 
 
 def total() -> int:

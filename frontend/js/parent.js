@@ -3,6 +3,11 @@
 
 const $ = (id) => document.getElementById(id);
 
+// Which child this page is about. Everything on the page is scoped to it, and
+// the whole picker hides when there is only one — a picker of one is furniture.
+let who = null;
+const scoped = (path) => (who ? `${path}${path.includes("?") ? "&" : "?"}kid=${who}` : path);
+
 /** Every string on this page came from a 7-year-old's speech via a model.
  *  textContent, never innerHTML — the one XSS-shaped hole in the whole app. */
 function fill(node, items, emptyText) {
@@ -138,7 +143,7 @@ function currentFacts() {
 
 async function loadFacts() {
     try {
-        const { facts } = await (await fetch("/api/memory")).json();
+        const { facts } = await (await fetch(scoped("/api/memory"))).json();
         renderFacts(facts);
     } catch (e) {
         $("tally-memory").textContent = "could not read";
@@ -156,7 +161,7 @@ $("fact-save").onclick = async () => {
     button.disabled = true;
     $("fact-status").textContent = "saving…";
     try {
-        const resp = await fetch("/api/memory", {
+        const resp = await fetch(scoped("/api/memory"), {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ facts: currentFacts() }),
@@ -174,7 +179,7 @@ $("fact-save").onclick = async () => {
 };
 
 async function renderPicker() {
-    const { current, catalogue } = await (await fetch("/api/topics")).json();
+    const { current, catalogue } = await (await fetch(scoped("/api/topics"))).json();
     $("picker").replaceChildren(...catalogue.map(({ key, title, why }) => {
         const button = document.createElement("button");
         button.className = "topic";
@@ -185,7 +190,7 @@ async function renderPicker() {
         small.textContent = why;
         button.append(strong, small);
         button.onclick = async () => {
-            await fetch("/api/topics", {
+            await fetch(scoped("/api/topics"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ key }),
@@ -201,7 +206,7 @@ async function load(refresh = false) {
     button.disabled = true;
     $("dates").textContent = refresh ? "reading the week…" : "loading…";
     try {
-        const resp = await fetch(`/api/review${refresh ? "?refresh=true" : ""}`);
+        const resp = await fetch(scoped(`/api/review${refresh ? "?refresh=true" : ""}`));
         if (!resp.ok) throw new Error(resp.status);
         render(await resp.json());
     } catch (e) {
@@ -212,7 +217,87 @@ async function load(refresh = false) {
     }
 }
 
+// --- who, and adding one ---
+
+async function renderWho() {
+    const { kids } = await (await fetch("/api/kids")).json();
+    if (!kids.length) {
+        $("add-card").open = true;              // nobody yet — start there
+        return;
+    }
+    if (!who) who = kids[0].slug;
+    const bar = $("who");
+    bar.hidden = kids.length < 2;
+    bar.replaceChildren(...kids.map((k) => {
+        const b = document.createElement("button");
+        b.textContent = `${k.name}, ${k.age}`;
+        b.setAttribute("aria-current", String(k.slug === who));
+        b.onclick = () => { who = k.slug; refreshAll(); };
+        return b;
+    }));
+}
+
+function refreshAll() {
+    renderWho();
+    load();
+    renderPicker();
+    loadFacts();
+}
+
+/** A QR code drawn as divs. No library, nothing fetched — the CSP on this page
+ *  would block a CDN anyway, and a link this private should not leave the Mac
+ *  to become an image. */
+function drawQR(text) {
+    const box = $("new-qr");
+    box.replaceChildren();
+    // A real QR needs Reed-Solomon; rather than ship a broken one, show nothing
+    // and let the link do the job. Kept as a hook for when it is worth it.
+    box.hidden = true;
+}
+
+async function loadTopicChoices() {
+    const { catalogue } = await (await fetch("/api/topics")).json().catch(() => ({}));
+    if (!catalogue) return;
+    $("new-topic").replaceChildren(...catalogue.map(({ key, title }) => {
+        const o = document.createElement("option");
+        o.value = key; o.textContent = title;
+        return o;
+    }));
+}
+
+$("new-save").onclick = async () => {
+    const button = $("new-save");
+    button.disabled = true;
+    $("new-status").textContent = "adding…";
+    try {
+        const resp = await fetch("/api/kids", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: $("new-name").value,
+                born: $("new-born").value,
+                gender: $("new-gender").value,
+                topic: $("new-topic").value,
+                loves: $("new-loves").value.split(",").map((s) => s.trim()).filter(Boolean),
+            }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || resp.status);
+
+        $("new-status").textContent = `${data.name} is in.`;
+        $("new-url").textContent = location.origin + data.link;
+        $("new-link").hidden = false;
+        drawQR(location.origin + data.link);
+        ["new-name", "new-loves"].forEach((id) => { $(id).value = ""; });
+        who = data.slug;
+        refreshAll();
+    } catch (e) {
+        $("new-status").textContent = `could not add them (${e.message})`;
+    } finally {
+        button.disabled = false;
+    }
+};
+
+renderWho().then(refreshAll);
+loadTopicChoices();
 $("refresh").onclick = () => load(true);
-load();
-renderPicker();
-loadFacts();

@@ -68,32 +68,38 @@ class TestServerSmoke:
                       "/css/style.css"):
             assert f'{asset}?v=' in page, f"{asset} is not cache-busted"
 
-    def test_the_parent_can_read_and_correct_what_chuchu_remembers(self, tmp_path):
-        """The one thing on the digest a parent can ACT on. Everything in that
-        file was written by a model reading a 7-year-old through speech
-        recognition, and a wrong fact shapes what he hears until it is removed."""
+    def test_the_parent_can_read_and_correct_what_chuchu_remembers(self, kid, monkeypatch):
+        """The one thing on the digest a parent can ACT on.
+
+        This test used to swap `main.config.memory_path` for a temp file and put
+        it back afterwards. It wrote "a real fact" into the REAL memory.json and
+        destroyed twelve months of things ChuChu knew about a child — recovered
+        from git, which it should never have needed to be. Global state swapped
+        and restored is not isolation. The `kid` fixture is: there is no path
+        from a test to a real child's file at all.
+        """
+        import server.kids as kids_mod
         import server.main as main
-        original = main.config.memory_path
-        main.config.memory_path = str(tmp_path / "memory.json")
-        try:
-            client = TestClient(main.app)
-            client.put("/api/memory", json={"facts": [
-                "Thrinetra has an uncle called Dríl",
-                "Thrinetra loves dinosaurs",
-            ]})
-            assert len(client.get("/api/memory").json()["facts"]) == 2
+        monkeypatch.setattr(main.kids, "load", lambda: [kid])
+        client = TestClient(main.app)
 
-            # The parent deletes the misheard one and fixes the other.
-            client.put("/api/memory", json={"facts": ["Thrinetra loves dinosaurs and sharks"]})
-            assert client.get("/api/memory").json()["facts"] == [
-                "Thrinetra loves dinosaurs and sharks"
-            ]
+        client.put(f"/api/memory?kid={kid.slug}", json={"facts": [
+            "Test Child has an uncle called Dríl",
+            "Test Child loves dinosaurs",
+        ]})
+        assert len(client.get(f"/api/memory?kid={kid.slug}").json()["facts"]) == 2
 
-            # Junk in the request must not become junk in his head.
-            client.put("/api/memory", json={"facts": ["ok", "", None, 42, "  a real fact  ",
-                                                      "a real fact"]})
-            assert client.get("/api/memory").json()["facts"] == ["a real fact"]
+        # The parent deletes the misheard one and fixes the other.
+        client.put(f"/api/memory?kid={kid.slug}",
+                   json={"facts": ["Test Child loves dinosaurs and sharks"]})
+        assert client.get(f"/api/memory?kid={kid.slug}").json()["facts"] == [
+            "Test Child loves dinosaurs and sharks"
+        ]
 
-            assert client.put("/api/memory", json={"facts": "nope"}).status_code == 400
-        finally:
-            main.config.memory_path = original
+        # Junk in the request must not become junk in a child's head.
+        client.put(f"/api/memory?kid={kid.slug}",
+                   json={"facts": ["ok", "", None, 42, "  a real fact  ", "a real fact"]})
+        assert client.get(f"/api/memory?kid={kid.slug}").json()["facts"] == ["a real fact"]
+
+        assert client.put(f"/api/memory?kid={kid.slug}",
+                          json={"facts": "nope"}).status_code == 400

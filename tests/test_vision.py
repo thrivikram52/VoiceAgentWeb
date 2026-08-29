@@ -42,16 +42,16 @@ class TestNothingIsStored:
 
 
 class TestReaction:
-    def test_it_reacts_rather_than_reading_the_caption_back(self):
+    def test_it_reacts_rather_than_reading_the_caption_back(self, kid):
         """He knows what he drew. Being told what is in his own picture is the
         difference between a friend looking and a machine labelling."""
-        prompt = vision.reaction_prompt("a crayon drawing of a green dinosaur")
+        prompt = vision.reaction_prompt(kid, "a crayon drawing of a green dinosaur")
         assert "Do not list what is in it" in prompt
         assert "a crayon drawing of a green dinosaur" in prompt
         assert "ONE question" in prompt
 
-    def test_a_mission_gives_the_reaction_context(self):
-        prompt = vision.reaction_prompt("a shiny grey rock", mission="find a sparkly rock")
+    def test_a_mission_gives_the_reaction_context(self, kid):
+        prompt = vision.reaction_prompt(kid, "a shiny grey rock", mission="find a sparkly rock")
         assert "find a sparkly rock" in prompt
 
     def test_the_looking_prompt_avoids_describing_people(self):

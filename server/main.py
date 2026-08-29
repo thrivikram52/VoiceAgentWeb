@@ -15,7 +15,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
-from server import memory, prompts, review, topic
+from server import kids, memory, prompts, review, topic
 from server.config import Config
 from server.llm import LLMClient
 from server.session import SessionManager
@@ -85,7 +85,18 @@ class TokenGate:
 
         conn = HTTPConnection(scope)
         supplied = conn.query_params.get("k") or conn.cookies.get(_COOKIE, "")
-        if not secrets.compare_digest(supplied, token):
+
+        # Two kinds of key now. The parent's opens everything; a child's opens
+        # their own app and nothing else — so a sibling's link cannot read the
+        # digest, and a forwarded child link cannot change the week's topic.
+        kid = kids.by_token(supplied)
+        parent = bool(token) and secrets.compare_digest(supplied, token)
+        path = scope.get("path", "")
+        if kid and (path.startswith("/parent") or path.startswith("/api/")) \
+                and not path.startswith("/api/tts"):
+            kid = None                      # a child's key is not a parent's key
+
+        if not (parent or kid):
             if scope["type"] == "websocket":
                 await send({"type": "websocket.close", "code": 1008})
             else:
@@ -305,29 +316,81 @@ async def parent_page():
 
 
 @app.get("/api/review")
-async def weekly_review(refresh: bool = False):
+async def weekly_review(refresh: bool = False, kid: str | None = None):
     """The week, read back. See server/review.py for what is counted vs judged."""
-    key = datetime.date.today().isoformat()
+    try:
+        child = _kid_or_404(kid)
+    except KeyError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    key = f"{child.slug}:{datetime.date.today().isoformat()}"
     if refresh or key not in _review_cache:
         # Not config.ollama_model: that one is chosen for latency in conversation,
         # and it hallucinated safety flags when asked to read a week.
         judge = LLMClient(model=config.review_model, base_url=config.ollama_base_url)
         _review_cache.clear()
-        _review_cache[key] = await review.build(judge, config.transcripts_dir)
+        _review_cache[key] = await review.build(judge, child)
     return JSONResponse(_review_cache[key])
 
 
-@app.get("/api/memory")
-async def read_memory():
-    """What ChuChu remembers about him, for the parent to check."""
+def _kid_or_404(slug: str | None):
+    """The child a parent is looking at. No slug means the only one there is."""
+    kid = kids.by_slug(slug) if slug else next(iter(kids.load()), None)
+    if kid is None:
+        raise KeyError(slug or "nobody registered")
+    return kid
+
+
+@app.get("/api/kids")
+async def list_kids():
+    """Everyone registered, for the parent's picker. No tokens in this list —
+    a child's key is not something to leave lying around in a JSON response."""
+    return JSONResponse({"kids": [
+        {"slug": k.slug, "name": k.name, "age": k.age, "gender": k.gender}
+        for k in kids.load()
+    ]})
+
+
+@app.post("/api/kids")
+async def register_kid(request: Request):
+    """One-time setup for a child. Returns the link to put on their phone."""
+    data = await request.json()
+    try:
+        kid = kids.add(
+            name=data.get("name", ""),
+            born=data.get("born", ""),
+            gender=data.get("gender", "other"),
+            loves=data.get("loves") or [],
+        )
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    if data.get("topic"):
+        try:
+            topic.set_topic(kid, data["topic"])
+        except ValueError:
+            pass
     return JSONResponse({
-        "facts": memory.load_facts(config.memory_path),
+        "slug": kid.slug, "name": kid.name, "age": kid.age,
+        # The whole point of registration: the link that goes on their phone.
+        "link": f"/?k={kid.token}",
+    })
+
+
+@app.get("/api/memory")
+async def read_memory(kid: str | None = None):
+    """What ChuChu remembers about him, for the parent to check."""
+    try:
+        child = _kid_or_404(kid)
+    except KeyError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    return JSONResponse({
+        "facts": memory.load_facts(child),
         "max": memory._MAX_FACTS,
     })
 
 
 @app.put("/api/memory")
-async def write_memory(request: Request):
+async def write_memory(request: Request, kid: str | None = None):
     """The parent's edit. Takes effect on his NEXT session — a conversation in
     progress keeps the memory it started with, the same as the system prompt."""
     data = await request.json()
@@ -335,16 +398,21 @@ async def write_memory(request: Request):
     if not isinstance(facts, list):
         return JSONResponse({"error": "facts must be a list"}, status_code=400)
     try:
-        return JSONResponse({"facts": memory.save_facts(config.memory_path, facts)})
+        child = _kid_or_404(kid)
+        return JSONResponse({"facts": memory.save_facts(child, facts)})
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.get("/api/topics")
-async def list_topics():
+async def list_topics(kid: str | None = None):
     """The catalogue plus what is running now, for the picker."""
+    try:
+        child = _kid_or_404(kid)
+    except KeyError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
     return JSONResponse({
-        "current": topic.current(),
+        "current": topic.current(child),
         "catalogue": [
             {"key": key, "title": title, "why": why}
             for key, (title, why) in topic.CATALOGUE.items()
@@ -353,19 +421,35 @@ async def list_topics():
 
 
 @app.post("/api/topics")
-async def choose_topic(request: Request):
+async def choose_topic(request: Request, kid: str | None = None):
     """Set the week's topic. Resets the 7-day arc to day 1, by design."""
     data = await request.json()
     try:
-        topic.set_topic(data.get("key", ""))
-    except ValueError as e:
+        child = _kid_or_404(kid)
+        topic.set_topic(child, data.get("key", ""))
+    except (ValueError, KeyError) as e:
         return JSONResponse({"error": str(e)}, status_code=400)
-    return JSONResponse({"current": topic.current()})
+    return JSONResponse({"current": topic.current(child)})
+
+
+def _kid_of(conn) -> "kids.Kid | None":
+    """Which child this connection belongs to, from the key they arrived on."""
+    supplied = conn.query_params.get("k") or conn.cookies.get(_COOKIE, "")
+    return kids.by_token(supplied)
 
 
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
+    kid = _kid_of(ws)
+    if kid is None:
+        # The parent's own key, or a single-child install before registration.
+        kid = next(iter(kids.load()), None)
+    if kid is None:
+        logger.error("no child registered — open /parent and add one")
+        await ws.close(code=1011)
+        return
+    logger.info(f"session for {kid.name} ({kid.slug}), age {kid.age}")
     logger.info(f"Client connected (tts={_active_tts_engine})")
     # A switched engine is invisible from the outside and looks exactly like a
     # broken bot — ChuChu went silent for a whole evening because /api/tts/load
@@ -400,6 +484,7 @@ async def websocket_endpoint(ws: WebSocket):
         llm=session_llm,
         tts=_active_tts,
         config=config,
+        kid=kid,
     )
 
     await session.start()

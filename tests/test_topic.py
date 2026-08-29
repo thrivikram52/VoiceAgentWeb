@@ -9,11 +9,6 @@ import pytest
 from server import topic
 
 
-@pytest.fixture
-def clean(tmp_path, monkeypatch):
-    monkeypatch.setattr(topic, "STATE", str(tmp_path / "topic.json"))
-
-
 class TestQuestions:
     def test_every_topic_can_open_a_conversation(self):
         """A topic with no questions is a topic that cannot start a session."""
@@ -30,7 +25,7 @@ class TestQuestions:
                 assert not q.lower().startswith("did you know"), f"{key}: {q}"
                 assert len(q.split()) >= 5, f"{key}: {q}"
 
-    def test_it_works_through_the_pool_before_repeating(self, clean):
+    def test_it_works_through_the_pool_before_repeating(self, kid):
         used = []
         for _ in range(len(topic.QUESTIONS["space"])):
             q = topic.question_for("space", used)
@@ -44,17 +39,17 @@ class TestQuestions:
 
 
 class TestCovered:
-    def test_it_remembers_what_it_opened_with(self, clean):
-        topic.set_topic("ocean")
-        topic.note_covered("how do you think fish sleep")
-        assert "how do you think fish sleep" in topic.covered()
+    def test_it_remembers_what_it_opened_with(self, kid):
+        topic.set_topic(kid, "ocean")
+        topic.note_covered(kid, "how do you think fish sleep")
+        assert "how do you think fish sleep" in topic.covered(kid)
 
-    def test_a_new_topic_starts_with_a_clean_slate(self, clean):
-        topic.set_topic("ocean")
-        topic.note_covered("how do you think fish sleep")
-        topic.set_topic("space")
-        assert topic.covered() == []
+    def test_a_new_topic_starts_with_a_clean_slate(self, kid):
+        topic.set_topic(kid, "ocean")
+        topic.note_covered(kid, "how do you think fish sleep")
+        topic.set_topic(kid, "space")
+        assert topic.covered(kid) == []
 
-    def test_nothing_is_recorded_when_no_topic_is_set(self, clean):
-        topic.note_covered("something")
-        assert topic.covered() == []
+    def test_nothing_is_recorded_when_no_topic_is_set(self, kid):
+        topic.note_covered(kid, "something")
+        assert topic.covered(kid) == []

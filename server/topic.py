@@ -18,7 +18,7 @@ import pathlib
 
 logger = logging.getLogger(__name__)
 
-STATE = "topic.json"
+_FILE = "topic.json"
 
 #: Ordered by how much curiosity each generates in a 7-year-old, not by
 #: how much there is to say about them.
@@ -173,28 +173,28 @@ def question_for(key: str, used: list[str]) -> str:
     return fresh[0] if fresh else pool[0]
 
 
-def covered() -> list[str]:
+def covered(kid) -> list[str]:
     """Which of the topic's questions he has already been opened with, so a new
     session lands somewhere new. Without it he was asked about the same bridge
     four sessions running."""
-    return _read().get("covered", [])
+    return _read(kid).get("covered", [])
 
 
-def note_covered(question: str) -> None:
-    state = _read()
+def note_covered(kid, question: str) -> None:
+    state = _read(kid)
     if not state.get("key") or not question:
         return
     asked = [q for q in state.get("covered", []) if q != question] + [question]
     state["covered"] = asked[-12:]
     try:
-        pathlib.Path(STATE).write_text(json.dumps(state, indent=2))
+        kid.path(_FILE).write_text(json.dumps(state, indent=2))
     except Exception as e:
         logger.error(f"topic state write failed: {e}")
 
 
-def _read() -> dict:
+def _read(kid) -> dict:
     try:
-        return json.loads(pathlib.Path(STATE).read_text())
+        return json.loads(kid.path(_FILE).read_text())
     except FileNotFoundError:
         return {}
     except Exception as e:
@@ -202,20 +202,20 @@ def _read() -> dict:
         return {}
 
 
-def set_topic(key: str) -> dict:
+def set_topic(kid, key: str) -> dict:
     """Parent picks the week's topic. Resets the arc to day 1."""
     if key and key not in CATALOGUE:
         raise ValueError(f"unknown topic {key!r}")
     state = {"key": key, "started": datetime.date.today().isoformat(),
              "episodes": 0, "covered": []}
-    pathlib.Path(STATE).write_text(json.dumps(state, indent=2))
-    logger.info(f"weekly topic set to {key!r}")
+    kid.path(_FILE).write_text(json.dumps(state, indent=2))
+    logger.info(f"weekly topic for {kid.slug} set to {key!r}")
     return state
 
 
-def current() -> dict | None:
+def current(kid) -> dict | None:
     """The active topic plus which day of the arc we are on, or None."""
-    state = _read()
+    state = _read(kid)
     key = state.get("key")
     if not key or key not in CATALOGUE:
         return None
@@ -225,12 +225,12 @@ def current() -> dict | None:
     return {"key": key, "title": title, "day": day, "started": state["started"]}
 
 
-def note_episode() -> None:
+def note_episode(kid) -> None:
     """Called once per session so the arc advances even if a day is missed."""
-    state = _read()
+    state = _read(kid)
     if state.get("key"):
         state["episodes"] = state.get("episodes", 0) + 1
-        pathlib.Path(STATE).write_text(json.dumps(state, indent=2))
+        kid.path(_FILE).write_text(json.dumps(state, indent=2))
 
 
 # Day 6 is a mission and day 7 a payoff; beyond that we are past the week and
@@ -249,9 +249,9 @@ _ARC = {
 }
 
 
-def prompt_block() -> str:
+def prompt_block(kid) -> str:
     """The chunk appended to ChuChu's system prompt. Empty when no topic is set."""
-    topic = current()
+    topic = current(kid)
     if not topic:
         return ""
     arc = _ARC.get(topic["day"], "The week is finished. Only mention this topic if HE "

@@ -44,6 +44,7 @@ MAX_BYTES = 3_000_000
 async def describe(
     image: bytes,
     model: str,
+    age: int = 7,
     base_url: str = "http://localhost:11434",
     timeout: float = 60.0,
 ) -> str:
@@ -61,7 +62,7 @@ async def describe(
                 f"{base_url}/api/generate",
                 json={
                     "model": model,
-                    "prompt": prompts.get("vision/look"),
+                    "prompt": prompts.get("vision/look", age=age),
                     "images": [base64.b64encode(image).decode()],
                     "stream": False,
                     "think": False,
@@ -81,7 +82,8 @@ async def describe(
 #: ChuChu's reaction. A separate one-shot prompt, like every other place a small
 #: model has one job — he reacts to the description as if he is looking at it
 #: himself, and never repeats it back like a caption.
-def reaction_prompt(description: str, mission: str = "") -> str:
+def reaction_prompt(kid, description: str, mission: str = "") -> str:
     about = (f"He may have gone and found this because you asked him to "
              f"{mission}." if mission else "")
-    return prompts.get("vision/react", description=description, about=about)
+    return prompts.get("vision/react", description=description, about=about,
+                       **kid.vars())

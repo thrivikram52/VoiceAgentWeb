@@ -43,7 +43,7 @@ from server import prompts
 
 logger = logging.getLogger(__name__)
 
-STATE = "stories.json"
+_FILE = "stories.json"
 
 _last: dict[str, str] = {}
 
@@ -514,7 +514,7 @@ def _usable(data: dict) -> bool:
     return bool(data.get("title")) and bool(data.get("moral"))
 
 
-async def invent(llm, value: str) -> dict | None:
+async def invent(llm, kid, value: str) -> dict | None:
     """A fresh story for this value, or None if it did not come out usable.
 
     GENERATED ONCE, THEN FROZEN. Beats are still spoken word for word — the
@@ -526,7 +526,7 @@ async def invent(llm, value: str) -> dict | None:
     """
     try:
         raw = await llm.complete(prompts.get(
-            "story/invent", value=value,
+            "story/invent", value=value, **kid.vars(),
             cast=_pick(CASTS, "cast"), want=_pick(WANTS, "want"),
         ), json_mode=True)
         data = json.loads(raw)
@@ -593,7 +593,7 @@ def deserves_reply(text: str) -> bool:
     return is_question(text) or len(text.split()) >= 4
 
 
-def answer_prompt(said: str, after: str = "", truth: str = "") -> str:
+def answer_prompt(kid, said: str, after: str = "", truth: str = "") -> str:
     """Whatever he just said, answered on its own — never blended with the beat.
 
     One small model asked to "answer his question AND then tell the next bit"
@@ -611,31 +611,32 @@ def answer_prompt(said: str, after: str = "", truth: str = "") -> str:
         f"For your information only, what happens next in the story is this — "
         f"NEVER say it here, it comes next:\n\"{truth}\"\n\n" if truth else ""
     )
-    return prompts.get("story/reply", context=context, truth=truth_block, said=said)
+    return prompts.get("story/reply", context=context, truth=truth_block,
+                       said=said, **kid.vars())
 
 
 def _today() -> str:
     return datetime.date.today().isoformat()
 
 
-def told_today() -> bool:
-    """Has he already had a story today? Decides whether ChuChu offers one."""
+def told_today(kid) -> bool:
+    """Has this child already had a story today? Decides whether one is offered."""
     try:
-        return json.loads(pathlib.Path(STATE).read_text()).get("last") == _today()
+        return json.loads(kid.path(_FILE).read_text()).get("last") == _today()
     except FileNotFoundError:
         return False
     except Exception:
         return False
 
 
-def offer() -> str:
+def offer(kid) -> str:
     """The line ChuChu opens with when a story is going spare."""
-    return OFFERS[len(_heard()) % len(OFFERS)]
+    return OFFERS[len(_heard(kid)) % len(OFFERS)]
 
 
-def _heard() -> list[str]:
+def _heard(kid) -> list[str]:
     try:
-        return json.loads(pathlib.Path(STATE).read_text()).get("heard", [])
+        return json.loads(kid.path(_FILE).read_text()).get("heard", [])
     except FileNotFoundError:
         return []
     except Exception as e:
@@ -643,29 +644,29 @@ def _heard() -> list[str]:
         return []
 
 
-def _remember_heard(key: str) -> None:
-    heard = [k for k in _heard() if k != key] + [key]
+def _remember_heard(kid, key: str) -> None:
+    heard = [k for k in _heard(kid) if k != key] + [key]
     try:
-        pathlib.Path(STATE).write_text(
+        kid.path(_FILE).write_text(
             json.dumps({"heard": heard, "last": _today()}, indent=2)
         )
     except Exception as e:
         logger.error(f"story state write failed: {e}")
 
 
-def pick_by_value(value: str, heard: list[str] | None = None) -> str | None:
+def pick_by_value(kid, value: str, heard: list[str] | None = None) -> str | None:
     """A story he has not heard that carries this value, or None if they are all
     used up — at which point the Character dimension invents a fresh one."""
-    used = set(heard if heard is not None else _heard())
+    used = set(heard if heard is not None else _heard(kid))
     for key, data in CATALOGUE.items():
         if data.get("value") == value and key not in used:
             return key
     return None
 
 
-def pick(week_topic_key: str | None = None) -> str:
-    """A story he has not heard, preferring the week's topic. Oldest if all heard."""
-    heard = _heard()
+def pick(kid, week_topic_key: str | None = None) -> str:
+    """A story not yet heard, preferring the week's topic. Oldest if all heard."""
+    heard = _heard(kid)
     fresh = [k for k in CATALOGUE if k not in heard]
     on_topic = [k for k in (fresh or list(CATALOGUE))
                 if CATALOGUE[k]["topic"] == week_topic_key]
@@ -691,7 +692,8 @@ class Story:
         "And then what happened? You are so good at this!",
     ]
 
-    def __init__(self, key: str, data: dict | None = None):
+    def __init__(self, kid, key: str, data: dict | None = None):
+        self.kid = kid
         self.key = key
         # An invented story is passed in; a written one is looked up. Either way
         # the beats are fixed before the first word is spoken.
@@ -763,7 +765,7 @@ class Story:
                 return nudge
 
         self.stage = "done"
-        _remember_heard(self.key)
+        _remember_heard(self.kid, self.key)
         # He says what it means. Being told a moral is being told; saying it is
         # understanding it — so ChuChu asks and never answers.
         return (

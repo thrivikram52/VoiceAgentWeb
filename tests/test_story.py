@@ -13,11 +13,6 @@ import pytest
 from server import story
 
 
-@pytest.fixture
-def clean(tmp_path, monkeypatch):
-    monkeypatch.setattr(story, "STATE", str(tmp_path / "stories.json"))
-
-
 class TestAsking:
     """Starting is his call. A story he did not ask for is a lesson in a costume."""
 
@@ -45,8 +40,8 @@ RETOLD = ("the crow was thirsty and he found a pot but it was too deep so he "
 
 
 class TestArc:
-    def test_it_reaches_the_retell_and_the_moral(self, clean):
-        s = story.Story("thirsty_crow")
+    def test_it_reaches_the_retell_and_the_moral(self, kid):
+        s = story.Story(kid, "thirsty_crow")
         said = [s.step("") for _ in range(len(s.data["beats"]) + 1)]
         said.append(s.step(RETOLD))
         assert said[0] == s.data["beats"][0]
@@ -54,33 +49,33 @@ class TestArc:
         assert "teach us" in said[-1]
         assert not s.active
 
-    def test_every_beat_is_spoken_exactly_once_and_verbatim(self, clean):
+    def test_every_beat_is_spoken_exactly_once_and_verbatim(self, kid):
         """Verbatim is the point: asked to retell each beat "in its own words",
         a 3B model invented a pond the crow could drink from, which destroys the
         problem the story exists to pose."""
-        s = story.Story("lion_and_mouse")
+        s = story.Story(kid, "lion_and_mouse")
         told = [s.step("") for _ in range(len(s.data["beats"]))]
         assert told == s.data["beats"]
 
-    def test_a_digression_cannot_lose_the_story(self, clean):
+    def test_a_digression_cannot_lose_the_story(self, kid):
         """The whole design. He can talk about his red car for five turns; the
         beat counter is ours, so the story still finishes, one step per turn."""
-        s = story.Story("thirsty_crow")
+        s = story.Story(kid, "thirsty_crow")
         for i in range(len(s.data["beats"])):
             assert s.step("but i have a red car at home!") == s.data["beats"][i]
         assert s.stage == "asking"
 
-    def test_the_moral_is_never_handed_over(self, clean):
+    def test_the_moral_is_never_handed_over(self, kid):
         """He has to say what it means. Being told a moral is being told; saying
         it is understanding it."""
-        s = story.Story("two_cats_and_monkey")
+        s = story.Story(kid, "two_cats_and_monkey")
         for _ in range(len(s.data["beats"]) + 1):
             s.step("")
         final = s.step("a monkey ate the whole roti while the cats argued about it")
         assert "What do you think" in final
         assert s.data["moral"] not in final
 
-    def test_a_beat_asks_him_to_predict_before_it_tells_him(self, clean):
+    def test_a_beat_asks_him_to_predict_before_it_tells_him(self, kid):
         """Guessing before being told is what turns listening into thinking."""
         for key, data in story.CATALOGUE.items():
             assert any("?" in beat for beat in data["beats"][:-1]), key
@@ -90,36 +85,36 @@ class TestRetell:
     """The retell is the whole point of the feature, so it is the one stage that
     waits for him instead of advancing on a tick."""
 
-    def _to_the_retell(self):
-        s = story.Story("thirsty_crow")
+    def _to_the_retell(self, kid):
+        s = story.Story(kid, "thirsty_crow")
         for _ in range(len(s.data["beats"]) + 1):
             s.step("")
         return s
 
-    def test_a_one_word_answer_is_nudged_not_praised(self, clean):
+    def test_a_one_word_answer_is_nudged_not_praised(self, kid):
         """It used to congratulate him on a retelling he had not given: the
         machine ticked on while he was still saying "yes"."""
-        s = self._to_the_retell()
+        s = self._to_the_retell(kid)
         reply = s.step("yes")
         assert "what happened" in reply.lower()
         assert "remembered so much" not in reply
         assert s.active
 
-    def test_a_real_retelling_is_celebrated(self, clean):
-        s = self._to_the_retell()
+    def test_a_real_retelling_is_celebrated(self, kid):
+        s = self._to_the_retell(kid)
         assert "remembered so much" in s.step(RETOLD)
         assert not s.active
 
-    def test_it_stops_asking_after_two_nudges(self, clean):
+    def test_it_stops_asking_after_two_nudges(self, kid):
         """A third ask is badgering, and he may just not want to today."""
-        s = self._to_the_retell()
+        s = self._to_the_retell(kid)
         s.step("no")
         s.step("dunno")
         assert "remembered so much" in s.step("no")
         assert not s.active
 
-    def test_nothing_answers_over_the_top_of_him_mid_retell(self, clean):
-        s = self._to_the_retell()
+    def test_nothing_answers_over_the_top_of_him_mid_retell(self, kid):
+        s = self._to_the_retell(kid)
         assert s.expects_retell
 
 
@@ -139,26 +134,26 @@ class TestDigressions:
 
 
 class TestPicking:
-    def test_it_does_not_repeat_a_story(self, clean):
-        first = story.Story(story.pick())
+    def test_it_does_not_repeat_a_story(self, kid):
+        first = story.Story(kid, story.pick(kid))
         for _ in range(len(first.data["beats"]) + 1):
             first.step("")
         first.step(RETOLD)                    # to the end, marking it heard
-        assert story.pick() != first.key
+        assert story.pick(kid) != first.key
 
-    def test_it_prefers_the_weeks_topic(self, clean):
+    def test_it_prefers_the_weeks_topic(self, kid):
         assert story.CATALOGUE[story.pick("panchatantra")]["topic"] == "panchatantra"
 
-    def test_an_unknown_topic_still_returns_a_story(self, clean):
+    def test_an_unknown_topic_still_returns_a_story(self, kid):
         assert story.pick("dinosaurs") in story.CATALOGUE
 
-    def test_it_recycles_once_he_has_heard_them_all(self, clean):
+    def test_it_recycles_once_he_has_heard_them_all(self, kid):
         for key in list(story.CATALOGUE):
-            s = story.Story(key)
+            s = story.Story(kid, key)
             for _ in range(len(s.data["beats"]) + 1):
                 s.step("")
             s.step(RETOLD)
-        assert story.pick() in story.CATALOGUE      # oldest, not a crash
+        assert story.pick(kid) in story.CATALOGUE      # oldest, not a crash
 
 
 class TestChuChuStartsIt:
@@ -174,26 +169,26 @@ class TestChuChuStartsIt:
     def test_turning_it_down(self, said):
         assert not story.is_yes(said)
 
-    def test_the_offer_is_an_actual_offer(self, clean):
+    def test_the_offer_is_an_actual_offer(self, kid):
         """Fixed words on purpose: a model asked to "maybe mention a story"
         mentions everything except a story."""
-        assert story.offer().rstrip().endswith("?")
-        assert "story" in story.offer().lower()
+        assert story.offer(kid).rstrip().endswith("?")
+        assert "story" in story.offer(kid).lower()
 
-    def test_the_offer_rotates(self, clean, monkeypatch):
+    def test_the_offer_rotates(self, kid, monkeypatch):
         seen = set()
         for n in range(len(story.OFFERS)):
-            monkeypatch.setattr(story, "_heard", lambda n=n: ["x"] * n)
-            seen.add(story.offer())
+            monkeypatch.setattr(story, "_heard", lambda _kid, n=n: ["x"] * n)
+            seen.add(story.offer(kid))
         assert len(seen) == len(story.OFFERS)
 
-    def test_no_second_story_the_same_day(self, clean):
-        assert not story.told_today()
-        s = story.Story("thirsty_crow")
+    def test_no_second_story_the_same_day(self, kid):
+        assert not story.told_today(kid)
+        s = story.Story(kid, "thirsty_crow")
         for _ in range(len(s.data["beats"]) + 1):
             s.step("")
         s.step(RETOLD)
-        assert story.told_today()
+        assert story.told_today(kid)
 
 
 class TestEveryBeatIsAQuestion:
@@ -237,12 +232,12 @@ class TestTheLibrary:
                 low = beat.lower()
                 assert "moral" not in low and "lesson" not in low, key
 
-    def test_the_written_ones_are_preferred_over_invention(self):
+    def test_the_written_ones_are_preferred_over_invention(self, kid):
         """Invention exists to stop the library running out, not to replace it —
         the invented stories passed their gates but the causality was thin."""
-        assert story.pick_by_value("keeping a promise") is not None
+        assert story.pick_by_value(kid, "keeping a promise") is not None
 
-    def test_invention_takes_over_when_a_value_is_used_up(self):
+    def test_invention_takes_over_when_a_value_is_used_up(self, kid):
         used = [k for k, v in story.CATALOGUE.items()
                 if v["value"] == "keeping a promise"]
-        assert story.pick_by_value("keeping a promise", heard=used) is None
+        assert story.pick_by_value(kid, "keeping a promise", heard=used) is None

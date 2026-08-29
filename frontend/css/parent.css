@@ -287,3 +287,57 @@ details.card > summary .h { color: var(--sand); }
     font-weight: 600;
 }
 .primary[disabled] { opacity: .45; }
+
+/* ---------- who this page is about ---------- */
+
+.who { display: flex; gap: .4rem; flex-wrap: wrap; }
+.who[hidden] { display: none; }
+.who button {
+    background: var(--leaf-2);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--dim);
+    padding: .4rem .9rem;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+}
+.who button[aria-current="true"] { border-color: var(--mango); color: var(--sand); }
+
+/* ---------- adding a child ---------- */
+
+.form { display: flex; flex-direction: column; gap: .7rem; }
+.form label {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    font-size: .78rem;
+    color: var(--dim);
+}
+.form input, .form select {
+    background: var(--leaf-3);
+    color: var(--sand);
+    border: 1px solid rgba(241, 231, 211, .16);
+    border-radius: 10px;
+    padding: .55rem .6rem;
+    font: inherit;
+    font-size: .95rem;
+    min-height: 44px;
+}
+.form input:focus, .form select:focus { outline: none; border-color: var(--mango); }
+
+.newlink { margin-top: .9rem; }
+.newlink[hidden] { display: none; }
+.newlink code {
+    display: block;
+    background: var(--leaf-3);
+    border-radius: 10px;
+    padding: .6rem;
+    font-size: .78rem;
+    word-break: break-all;
+    color: var(--mango);
+}
+/* Drawn as a grid of divs — no library, and nothing fetched from a CDN. */
+.qr { margin-top: .9rem; display: grid; background: #fff; padding: 10px; width: max-content; }
+.qr i { width: 4px; height: 4px; display: block; }
+.qr i.on { background: #000; }

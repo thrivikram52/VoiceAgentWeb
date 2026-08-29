@@ -170,15 +170,15 @@ async def _ask_json(llm, prompt: str, default: dict) -> dict:
 
 async def build(
     llm,
-    transcripts_dir: str,
+    kid,
     days: int = 7,
     end: datetime.date | None = None,
 ) -> dict:
     """The whole week as one JSON object. Counting first, judgement second."""
     end = end or datetime.date.today()
-    window, by_day = load_week(transcripts_dir, days, end)
+    window, by_day = load_week(kid.transcripts, days, end)
     turns = [t for day in window for t in by_day[day]]
-    active = topic.current()
+    active = topic.current(kid)
     subject = active["title"] if active else "anything he is curious about"
 
     questions = [q for day in window for q in _questions(by_day[day])]
@@ -205,11 +205,13 @@ async def build(
     # finds hardest, and that must never be the safety key.
     learning = await _ask_json(
         llm,
-        prompts.get("review/learning", subject=subject, convo=convo),
+        prompts.get("review/learning", subject=subject, convo=convo,
+                    **kid.vars()),
         {"explained": [], "mentions": 0, "missions": []},
     )
-    safety = await _ask_json(llm, prompts.get("review/safety", convo=convo),
-                             {"flags": []})
+    safety = await _ask_json(
+        llm, prompts.get("review/safety", convo=convo, **kid.vars()),
+        {"flags": []})
     learning["explained"] = _by_speaker(learning["explained"], turns, his=True)
     learning["missions"] = _by_speaker(learning["missions"], turns, his=False)
     review["judged"] = {**learning, **safety}
@@ -224,4 +226,8 @@ if __name__ == "__main__":          # .venv/bin/python -m server.review
 
     config = Config()
     llm = LLMClient(model=config.review_model, base_url=config.ollama_base_url)
-    print(json.dumps(asyncio.run(build(llm, config.transcripts_dir)), indent=2))
+    from server import kids as kids_mod
+    kid = next(iter(kids_mod.load()), None)
+    if kid is None:
+        raise SystemExit("no child registered — open /parent and add one")
+    print(json.dumps(asyncio.run(build(llm, kid)), indent=2))

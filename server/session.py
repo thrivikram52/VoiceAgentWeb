@@ -65,6 +65,7 @@ class SessionManager:
         llm: LLMClient,
         tts: TextToSpeech,
         config: Config,
+        kid,
     ):
         self.ws = ws
         self.vad = vad
@@ -72,6 +73,7 @@ class SessionManager:
         self.llm = llm
         self.tts = tts
         self.config = config
+        self.kid = kid
         self.state = SessionState.IDLE
         self._pipeline_task: asyncio.Task | None = None
         self._interrupt_event = asyncio.Event()
@@ -89,21 +91,21 @@ class SessionManager:
         self._asked_about: str | None = None
 
         # Carry what we learned about him into this session's system prompt.
-        facts = memory.load_facts(config.memory_path)
+        facts = memory.load_facts(kid)
         if facts:
             self.llm.system_prompt += memory.facts_prompt(facts)
             logger.info(f"loaded {len(facts)} remembered facts")
 
         # …and what the parent asked ChuChu to be curious about this week.
-        week = topic.current()
+        week = topic.current(kid)
         if week:
-            self.llm.system_prompt += topic.prompt_block()
-            topic.note_episode()
+            self.llm.system_prompt += topic.prompt_block(kid)
+            topic.note_episode(kid)
             logger.info(f"weekly topic: {week['title']} (day {week['day']})")
 
     async def finish(self) -> None:
         """Called when the connection closes: distil this session into memory.json."""
-        facts = await memory.remember(self.llm, self.config.memory_path, self.llm.history)
+        facts = await memory.remember(self.llm, self.kid, self.llm.history)
         logger.info(f"session ended, {len(facts)} facts remembered")
 
     async def _send_state(self, state: SessionState) -> None:
@@ -114,7 +116,7 @@ class SessionManager:
         # Every finalised line of the conversation, both sides, lands on disk here.
         # Interim (final=False) updates are partial re-sends of the same reply.
         if final:
-            memory.log_turn(self.config.transcripts_dir, role, text)
+            memory.log_turn(self.kid, role, text)
         await self.ws.send_json({
             "type": "transcript", "role": role, "text": text, "final": final,
         })
@@ -179,9 +181,9 @@ class SessionManager:
         """Failures are swallowed: an opening line is a nicety, and a session
         that will not start because the greeting broke is not."""
         try:
-            self._dimension = dimensions.next_one()
-            week = topic.current()
-            facts = memory.load_facts(self.config.memory_path)
+            self._dimension = dimensions.next_one(self.kid)
+            week = topic.current(self.kid)
+            facts = memory.load_facts(self.kid)
             knows = (f"Things you know about him, which you may weave in ONLY if "
                      f"one connects naturally: {'; '.join(facts[-4:])}.\n\n"
                      if facts else "")
@@ -216,11 +218,12 @@ class SessionManager:
         """CURIOSITY. He is asked, and deliberately NOT told — the answer waits
         for his guess. A guess made before the answer arrives is the whole
         difference between listening and thinking."""
-        question, answer = curiosity.pick(week["key"] if week else None)
-        curiosity.note_asked(question)
+        question, answer = curiosity.pick(self.kid, week["key"] if week else None)
+        curiosity.note_asked(self.kid, question)
         self._wondering = (question, answer)
         logger.info(f"wondering: {question[:60]}")
-        return [speakable(await self.llm.complete(curiosity.ask_prompt(question)))]
+        return [speakable(await self.llm.complete(
+            curiosity.ask_prompt(self.kid, question)))]
 
     async def _open_with_a_story(self, week) -> list[str]:
         """CHARACTER. A story invented for one value, or a written one if the
@@ -233,22 +236,22 @@ class SessionManager:
         # children for two thousand years beat anything invented this afternoon,
         # and the measured gap was not close: the invented ones passed their
         # checks but the causality was thin and the endings limp.
-        key = story.pick_by_value(value)
+        key = story.pick_by_value(self.kid, value)
         if key:
             logger.info(f"telling {key} for: {value}")
-            self._story = story.Story(key)
+            self._story = story.Story(self.kid, key)
             return [self._story.step("")]
 
         # He has heard every story for this value. Now invention earns its keep —
         # it is what stops the library running out.
-        data = await story.invent(self.llm, value)
+        data = await story.invent(self.llm, self.kid, value)
         if data:
             logger.info(f"library exhausted for '{value}', invented '{data['title']}'")
-            self._story = story.Story("invented", data)
+            self._story = story.Story(self.kid, "invented", data)
         else:
-            fallback = story.pick(week["key"] if week else None)
+            fallback = story.pick(self.kid, week["key"] if week else None)
             logger.info(f"invention rejected, retelling {fallback}")
-            self._story = story.Story(fallback)
+            self._story = story.Story(self.kid, fallback)
         return [self._story.step("")]
 
     async def _open_with_his_day(self, knows: str) -> list[str]:
@@ -258,7 +261,7 @@ class SessionManager:
         opener = _pick(dimensions.TALK_OPENERS, "opener")
         self._asked_about = opener
         return [speakable(await self.llm.complete(prompts.get(
-            "communication/open",
+            "communication/open", **self.kid.vars(),
             adventure=_pick(self._ADVENTURES, "adventure"),
             opener=opener, knows=knows,
         )))]
@@ -287,7 +290,8 @@ class SessionManager:
             await self._speak("Ooh! Let me look!", is_first=True)
 
             description = await vision.describe(
-                image, self.config.vision_model, self.config.ollama_base_url
+                image, self.config.vision_model, self.config.ollama_base_url,
+                age=self.kid.age,
             )
             if not description:
                 await self._speak("Oh no, my eyes went all blurry. Show me again?",
@@ -301,7 +305,7 @@ class SessionManager:
             await self._send_transcript("user", f"[showed a picture: {description}]")
 
             reaction = speakable(await self.llm.complete(
-                vision.reaction_prompt(description)
+                vision.reaction_prompt(self.kid, description)
             ))
             if not reaction:
                 return
@@ -467,7 +471,7 @@ class SessionManager:
         self._story_offered = False
         if self._story is None and (story.wants_story(said)
                                     or (offered and story.is_yes(said))):
-            week = topic.current()
+            week = topic.current(self.kid)
             self._story = story.Story(story.pick(week["key"] if week else None))
             just_started = True
             logger.info(f"story: {self._story.title}")
@@ -487,7 +491,7 @@ class SessionManager:
                 and not just_started
                 and not self._story.expects_retell):
             reply = speakable(await self.llm.complete(
-                story.answer_prompt(said, self._story.last_line,
+                story.answer_prompt(self.kid, said, self._story.last_line,
                                     self._story.coming_next)
             ))
             if reply:
@@ -505,11 +509,24 @@ class SessionManager:
         conversation — the dimension chose how it started, and a child who wanted
         to talk about his dog by turn three should be talking about his dog.
         """
+        # HIS SUBJECT WINS. Thrinetra said ChuChu "was saying something else" —
+        # he answered a wonder with something of his own and got the answer to a
+        # question he had moved on from. A dimension chooses how the talk STARTS;
+        # it is not a script the child has to stay inside. If he asks something,
+        # that is him steering, and the pending objective is dropped rather than
+        # queued: nothing here is worth more than replying to what he just said.
+        if story.is_question(said):
+            if self._wondering or self._asked_about:
+                logger.info(f"{self.kid.slug} changed the subject — following")
+            self._wondering = None
+            self._asked_about = None
+            return None
+
         if self._wondering:
             question, answer = self._wondering
             self._wondering = None          # he is owed the answer exactly once
             reply = speakable(await self.llm.complete(
-                curiosity.tell_prompt(question, answer, said)
+                curiosity.tell_prompt(self.kid, question, answer, said)
             ))
             return [reply] if reply else None
 
@@ -517,7 +534,7 @@ class SessionManager:
             asked = self._asked_about
             self._asked_about = None
             reply = speakable(await self.llm.complete(
-                prompts.get("communication/follow", asked=asked, said=said)
+                prompts.get("communication/follow", asked=asked, said=said, **self.kid.vars())
             ))
             return [reply] if reply else None
 
@@ -594,7 +611,7 @@ class SessionManager:
             # Checked before the reply, spoken after it: answering what he just
             # said and *then* leaving is a friend going home. Cutting him off
             # mid-sentence to announce a break is the thing we are replacing.
-            time_to_go = breaks.tick(self.config)["nudge"]
+            time_to_go = breaks.tick(self.kid, self.config)["nudge"]
 
             # Skipped during a story: ChuChu has already said his piece above, and
             # a second free-form reply on top would talk over the story he is in
@@ -620,7 +637,7 @@ class SessionManager:
                     is_first_sentence = False
 
             if time_to_go and not self._interrupt_event.is_set():
-                week = topic.current()
+                week = topic.current(self.kid)
                 goodbye = speakable(
                     await breaks.farewell(self.llm, week["title"] if week else None)
                 )
