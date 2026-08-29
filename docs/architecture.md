@@ -1,272 +1,315 @@
 # CURIO — architecture
 
-*Last updated 2026-08-28. Companion to `requirements.md`.*
+*Updated 2026-08-29. Companion to `requirements.md` (what and why) and
+`feedback.md` (what Thrinetra said). Pictures: `architecture.svg`, `brain.svg`.*
 
-## Shape
+The app is **CURIO**. The character is **ChuChu**.
+
+---
+
+## 1. Shape
 
 Everything runs on one Mac (M2 Max, 32GB). The phone is a thin client over a
-WebSocket. No cloud services, no API keys, no per-token cost.
+WebSocket. No cloud AI, no API keys, no per-token cost, and nothing a child says
+leaves the house.
 
 ```mermaid
 flowchart LR
-    subgraph Phone["iPhone — Safari home-screen app"]
+    subgraph Phone["iPhone — home-screen app"]
         MIC[mic] --> WS1[WebSocket]
+        CAM[camera] --> WS1
         WS1 --> SPK[speaker]
     end
-
     subgraph Tunnel["ngrok — fixed domain, HTTPS"]
         NG[overdrawn-province-emu<br/>.ngrok-free.dev]
     end
-
     subgraph Mac["Mac — one warm process, port 8080"]
         GATE[TokenGate<br/>ASGI middleware] --> SESS[SessionManager]
-        SESS --> VAD[Silero VAD]
+        SESS --> DIM{{"which of the three C's?"}}
+        DIM --> VAD[Silero VAD]
         VAD --> STT[whisper.cpp<br/>large-v3-turbo]
-        STT --> LLM[Ollama<br/>llama3.2:3b]
-        LLM --> TTS[Qwen3-TTS 1.7B<br/>MLX · Jugnu voice]
+        STT --> LLM[Ollama<br/>qwen3:8b]
+        SESS --> VIS[Ollama<br/>qwen2.5vl:3b]
+        LLM --> TTS[Qwen3-TTS 1.7B<br/>MLX · ChuChu's voice]
         TTS --> SESS
         SESS --> LOG[(transcripts/*.jsonl)]
-        SESS --> MEM[(memory.json)]
+        SESS --> STATE[(six small JSON files)]
     end
-
     WS1 <--> NG <--> GATE
 ```
 
 **Why HTTPS is mandatory:** Safari refuses microphone access on a non-localhost
-origin without a valid certificate. That single constraint is why the tunnel exists.
+origin without a valid certificate. That single constraint is the only reason
+there is an outside service in this diagram at all.
 
-## Pipeline, one turn
+---
+
+## 2. One turn, end to end
 
 1. Phone streams Int16 PCM, 16 kHz mono, 512-sample frames (~32ms).
-2. Silero VAD segments speech and detects end-of-utterance.
-3. whisper.cpp transcribes (~0.4s).
-4. Ollama streams a reply **sentence by sentence** (~0.4s to first sentence).
-5. Each sentence goes to Qwen3-TTS as it arrives, so audio starts before the reply
-   is finished (~1.9s).
-6. Audio streams back as Int16 PCM at 24 kHz.
+2. Silero VAD segments speech. **1400ms of silence** ends his turn — *his*
+   pauses set that number, not our latency budget.
+3. whisper.cpp transcribes (~0.6s).
+4. The turn branches: story running? picture? owed an answer? or free talk.
+5. The reply is produced — streamed sentence by sentence for free talk, spoken
+   verbatim for written content.
+6. Each sentence goes to TTS as it arrives, so audio starts before the reply is
+   finished. First sentence ~0.61s.
+7. Audio streams back as Int16 PCM at 24 kHz.
 
-Measured warm: **stt 0.4s · llm 0.4s · tts 1.9s**. TTS dominates. Not optimised
-further on purpose — the remaining ~1.4s is better spent on a "thinking" sound than
-on engineering.
+**He can interrupt at any point and ChuChu stops in 3–7ms.** Everything that
+speaks goes through `_spawn()`, which runs it as the cancellable pipeline task.
+Awaited inline instead, it blocks the WebSocket receive loop and the server
+cannot even hear the interrupt — that was a real bug, on two paths, for a day.
 
-## Components
+---
+
+## 3. Components
 
 | File | Role |
 |---|---|
-| `server/main.py` | FastAPI app, WebSocket endpoint, `TokenGate`, `/api/reload` |
-| `server/session.py` | The pipeline and the state machine. Barge-in lives here. |
+| `server/main.py` | FastAPI, WebSocket, `TokenGate`, `NoCache`, asset versioning, `/api/*` |
+| `server/session.py` | The pipeline, the state machine, barge-in, the dimension branch |
+| `server/dimensions.py` | **The spine.** Which C a session opens on; Communication's content |
+| `server/curiosity.py` | 100 questions, each with its true answer. Ask → guess → tell |
+| `server/story.py` | 18 written stories, invention as backstop; beats, retell, moral |
+| `server/topic.py` | The parent's weekly topic and its seven-day arc |
+| `server/memory.py` | Transcripts, durable facts, and the parent's edits |
+| `server/breaks.py` | The play clock and ChuChu's own goodbye |
+| `server/praise.py` | Noticing a good answer so the screen can celebrate it |
+| `server/vision.py` | Looking at what he holds up. Writes no files, ever |
+| `server/review.py` | The week read back: counting, then judgement |
+| `server/prompts.py` | Loader for `prompts/` — 14 prompts as plain text |
 | `server/llm.py` | Ollama client, sentence streaming, `speakable()` |
 | `server/tts.py` | Piper / XTTS / Qwen3 engines, `_retime()` pacing |
-| `server/stt.py`, `server/vad.py` | whisper.cpp and Silero wrappers |
-| `server/memory.py` | Transcripts and durable facts |
-| `server/topic.py` | The week's topic, its 7-day arc, and the prompt block |
-| `server/review.py` | The week read back: counting, then judgement |
-| `server/breaks.py` | The play clock, and ChuChu's own goodbye after 10 minutes |
-| `server/story.py` | The story machine: written beats, the retell, the moral |
-| `server/praise.py` | Noticing a good answer so the screen can celebrate it |
-| `server/vision.py` | Looking at what he holds up to the camera |
-| `server/config.py` | **Every tunable.** Prompt, voice, model, thresholds. |
-| `frontend/` | The PWA: mic capture, playback, barge-in, manifest, icon |
+| `server/stt.py`, `server/vad.py` | whisper.cpp and Silero wrappers, both lock-guarded |
+| `server/config.py` | **Every tunable.** Models, voice, thresholds |
+| `prompts/` | Everything ChuChu is told to say. Content, not code |
+| `frontend/` | The PWA: mic, playback, barge-in, camera, and the parent digest |
 | `start.sh` | Server + tunnel, verified from outside |
 | `tools/smoke_talk.py` | End-to-end test against the running server |
 
-Related, in `../VoiceAgentIphone/`: `voicelab/` (voice research, 21 candidates) and
-`Jugnu/` (native iOS client — compiles, parked).
+---
 
-## Wire protocol
+## 4. State on disk — six small files
 
-Implemented twice — `frontend/js/websocket.js` and `Jugnu/Sources/VoiceClient.swift`.
-**No shared definition; change one and the other breaks at runtime, not compile time.**
+| File | Holds | In git |
+|---|---|---|
+| `transcripts/*.jsonl` | Every line, both sides, timestamped. **The record.** | yes |
+| `memory.json` | Up to 12 durable facts. Parent-editable from `/parent` | yes |
+| `topic.json` | The week's topic, day of arc, questions already used | yes |
+| `dimensions.json` | Which C was last, and the running split | no |
+| `curiosity.json` | Which of the 100 wonders he has been asked | no |
+| `stories.json` | Which stories he has heard, and when | no |
+| `playtime.json` | The play clock | no |
 
-| Direction | Payload |
-|---|---|
-| → on open | `{"type":"config","sampleRate":16000}` |
-| → audio | binary Int16 PCM, 16 kHz mono, 512-sample frames |
-| → barge-in | `{"type":"interrupt"}` |
-| → picture | `{"type":"image","data":"<base64 jpeg>"}` — shrunk to 768px by the browser |
-| ← audio | binary Int16 PCM at `tts_config.sampleRate` (24 kHz) |
-| ← control | `state`, `transcript`, `interrupt`, `tts_config`, `error`, `timing`, `praise` |
+**No database and no server.** Every one is readable, deletable and diffable —
+which is the safety story for a child's data, and the reason the parent can edit
+memory in a text box. That property outranks retrieval cleverness; see §10.
 
-## Design decisions worth knowing
+---
 
-**Models load once and stay warm.** Reloading between turns would dominate the
-latency budget. This is also why `/api/reload` exists: re-reading `config.py`
-mutates the existing `Config` object *in place*, so live sessions and the loaded
-TTS engines see new values without a model reload.
+## 5. The models — chosen per job, not one compromise
 
-**Guards live where paths converge, not where the bug appeared.** `speakable()`
-strips emoji/markdown/`<think>` in `llm.py` because both the chat path and the
-memory-extraction path call the LLM. `_retime()` is applied in both `synthesize()`
-and the streaming yield. `_send_audio()` is the single choke point for outgoing
-audio. Each was a deliberate choice to fix one place rather than two.
+| Model | Job | Why this one |
+|---|---|---|
+| `qwen3:8b` | conversation | 0.61s to first sentence warm — as fast as a 3B and far more accurate. `llama3.2:3b` called Rama "the king of India" |
+| `qwen3:8b` | the weekly review | Nobody is waiting; ~15s is fine. `llama3.2:3b` invented safety flags |
+| `qwen2.5vl:3b` | looking at pictures | 0.8s warm, runs only on the rare turn with a photo, released after 5 idle minutes |
+| Qwen3-TTS 1.7B (MLX) | ChuChu's voice | Voice designed from a plain-English description; no cloning needed |
+| whisper.cpp large-v3-turbo | speech in | 0.6s |
+| Silero VAD | endpointing | Cheap; a fresh instance per session because it is stateful |
 
-**Small model beats large here.** 30B-A3B OOMed alongside Whisper and TTS. 14B
-worked but was slower and followed the format brief *less* faithfully. The job is
-style, not reasoning.
+About 12GB resident with everything warm, of 32GB.
 
-**`think: false` on every Ollama request.** Hybrid-thinking models cost ~20× the
-latency (6.13s vs 0.31s measured). Harmless on models that do not think, so it is
-sent unconditionally rather than behind a per-model branch.
+`think: false` on every Ollama request — hybrid thinking costs ~20× the latency
+and leaks reasoning into speech.
 
-**Auth is one ASGI middleware, not per-route checks.** `@app.middleware("http")`
-never sees WebSocket scope — see below.
+---
 
-**Counting and judgement are separated everywhere they meet.** The digest counts
-minutes, sittings and questions in plain Python — exact, and a parent can trust
-it. Everything else (what he explained, whether he raised the topic himself, is
-anything worrying) is a local model reading the week, shown below a line that
-says so. The transcript is the record; the model is a hint.
+## 6. The brain
 
-**ChuChu is clever, and that is a reversal.** Until 2026-08-29 he was written to
-know LESS than Thrinetra — guess wrong, hand every question back — on the
-protégé-effect bet that a child who explains something learns it best. Half of
-that bet was right and is kept: he still asks what Thrinetra thinks, and the
-story mode is still built around the retelling. But the reason he could not be
-trusted with a fact was `llama3.2:3b`, not the design; it called Rama "the king
-of India" and hedged "my mom says" through half its answers. On `qwen3:8b` —
-same latency warm, measured 0.61s to first sentence — he can be clever and
-accurate, so the prompt now says YOU KNOW THINGS, AND YOU ARE ACCURATE, with
-"never invent, say you are not sure" as the hard rule.
+**Eight places a model is asked anything. Seven are one-shot with no history.**
+Only free talk is a stateful conversation. Full map in `brain.svg`.
 
-**The session objective is the parent's, not the app's.** Every session opens on
-a question from the topic the parent picked out of the ten. The questions are
-written down in `topic.py`, six per topic, and `covered` in `topic.json` tracks
-which have been used so a week's sessions land somewhere new each time. Asked to
-invent the question instead, qwen3:8b produced "did you know the Ramayana has a
-part where a monkey king builds a bridge with stones?" — closed, shaky, and then
-repeated four sessions running. The model delivers the question warmly; it is
-not the source of it.
+| | When | Call |
+|---|---|---|
+| 1 | he connects (Communication) | one-shot |
+| 2 | free talk | `chat()` — the **only** call with history, last 10 turns |
+| 3 | he interrupts a story | one-shot |
+| 4 | he shows a picture | two one-shots, two models |
+| 5 | ten minutes are up | one-shot |
+| 6 | he closes the app | one-shot, off the critical path |
+| 7 | once a week | two one-shot JSON calls |
+| 8 | he guessed a wonder | one-shot, with the true answer handed over |
 
-**Three models, chosen per job, not one compromise.** `qwen3:8b` for
-conversation because it is as fast warm and far more accurate; `qwen3:8b` for the weekly review
-because nobody is waiting; `qwen2.5vl:3b` for pictures because it only runs on
-the rare turn where there is one. Each is loaded on demand and the vision model
-is released after five idle minutes. Total resident when all three are warm is
-about 9GB of 32GB.
+### The rule the whole brain is built on
 
-**A photo never touches the disk.** `vision.py` holds the JPEG for one call and
-only its description reaches the transcript, tagged `[showed a picture: …]` so a
-parent reading it can never mistake a machine's reading of a photo for something
-the child said. A test asserts the module contains no filesystem calls at all —
-a camera in a child's app is a different privacy category from a microphone, and
-the safest version is the one with nothing to leak.
+> **The model delivers. It is never the source of anything that has to be right.**
 
-**The review uses a bigger model than the conversation does.** `review_model`
-defaults to `qwen3:8b` while chat stays on `llama3.2:3b`. Latency is what forces
-the small model in conversation, and the review runs once a week with nobody
-waiting — so the one constraint that shapes every other model choice here simply
-does not apply. It matters: `llama3.2:3b` invented safety flags.
+Learned five times, each time expensively:
 
-**A small model is never trusted with state, a plot, or a verdict.** Three
-features hit the same wall and all three were solved by taking the job away from
-it. The break nudge as an extra rule on the system prompt was ignored every time
-(it became a separate one-shot prompt). Story beats told "in your own words"
-produced a pond the crow could drink from, a bamboo stick and a narrator called
-Thaddeus (the beats are now spoken verbatim). Asked whether a child's guess was
-right, it congratulated a wrong one (nothing judges now — the next beat reveals
-the answer a sentence later). The model does what only it can do: react to
-whatever the child just said, live. Everything else is data or a counter.
+| Attempt | What happened | Fix |
+|---|---|---|
+| "Also end the conversation", appended to the system prompt | ignored every run | its own one-shot prompt |
+| Story beats told "in your own words" | gave the crow a pond he could drink from | beats spoken verbatim |
+| "Say whether his guess was right" | congratulated a wrong guess | nothing judges; the next beat reveals it |
+| "Invent the topic question" | a closed quiz question, then the same one four days running | 60 written questions |
+| "Explain why the sky is blue" | confident, wrong, forgettable physics | 100 answers written down |
 
-**The review's attribution is enforced in code, not asked for in the prompt.**
-`_by_speaker()` drops any "he explained" quote the child did not actually say and
-any "mission" that was actually his own line. Attribution across a long
-two-speaker transcript is beyond a small model however the prompt is worded, and
-a quote on the wrong speaker does not add noise — it inverts the meaning.
+Corollary: **anything that must be varied is picked in code.** A prompt's own
+examples come back as its answer — measured four separate times, most recently
+when "a mango, a dry patch of shade" produced *The Mango and the Shade* for six
+different values in a row.
 
-## Bugs that cost real time — do not re-discover these
+Where invention survives, it is fenced. `story.invent()` writes a whole story
+**before a word is spoken**, then freezes it, then puts it through two gates:
+`_usable()` for shape and `_coherent()` for whether the ending follows and the
+value is actually taught. Both fail closed to a written story.
 
-1. **Auth middleware missed the WebSocket.** `@app.middleware("http")` only sees
-   `scope["type"] == "http"`. Every HTTP test passed while `/ws` was wide open.
-   Fixed with raw ASGI middleware. Locked by `tests/test_auth.py`.
+---
 
-2. **`add_middleware()` after `uvicorn.run()`.** `uvicorn.run()` blocks forever, so
-   the real server never registered the gate. **Unit tests could not catch this** —
-   importing the module skips `__main__` and reaches the call, so `TestClient` saw
-   a gated app while the process was open. Only a request against the running
-   server exposed it.
+## 7. The three C's in code
 
-3. **Barge-in cancelled every reply.** `SPEAKING` is set before the LLM runs, but
-   the first audio byte leaves 2–3s later. In that gap the client is not playing, so
-   it is not muting its mic — it streamed room noise, and the server cancelled the
-   reply. Fixed by arming barge-in only after audio has actually been sent.
+`dimensions.next_one()` picks one per session, never the same twice running,
+state on disk — a session is one WebSocket and a 7-year-old opens forty an
+evening, so in memory the rule would mean nothing. Then `_open_talk()` branches:
 
-4. **The TTS dropdown overrode the server config.** `index.html` hardcoded
-   `<option value="piper" selected>`; the client POSTs whatever is selected on start.
-   Jugnu spoke in the wrong voice regardless of `config.tts_engine`.
+| | Opens with | Second turn |
+|---|---|---|
+| **Curiosity** | `curiosity.pick()` → he is asked and deliberately **not told** | his guess arrives → the true answer is handed over verbatim |
+| **Character** | `story.pick_by_value()` → beat 1. Written first; invention only when a value's stories are used up | beats 2–4, the retell, then he says what it means |
+| **Communication** | one of 16 openers about his day, ChuChu's own news first | stays on what he actually said, one level deeper |
 
-5. **ngrok domain / authtoken account mismatch.** A reserved domain belongs to one
-   ngrok account; the CLI authtoken must be that same account or the tunnel dies with
-   `ERR_NGROK_320`. Currently both are `thrivikram52@gmail.com`.
+A dimension chooses the **opening**, not the rest. If he wants to talk about his
+dog by turn three, ChuChu goes with him.
 
-6. **Restarting too fast makes the tunnel 404.** The old agent holds the reserved
-   domain for a few seconds after it is killed, and in that window ngrok answers
-   the domain itself with a 404 — so `start.sh`'s outside check failed and took
-   the server down with it. `start.sh` now retries three times before giving up.
+---
 
-7. **The review model quoted ChuChu as if it were the child.** Asked what
-   Thrinetra explained, `qwen3:8b` returned ChuChu's lines, every run, whatever
-   the prompt said. `_by_speaker()` enforces it instead. Locked by
-   `tests/test_review.py`.
+## 8. Prompts
 
-8. **A prompt's own example came back as the answer.** The safety prompt once
-   contained a quotable sentence as an illustration of what counts; the model put
-   that exact sentence in its output as if it had found it in the transcript.
-   Describe the bar, never give a quotable example.
+All 14 live in `prompts/` as `.md`, loaded by `server/prompts.py`:
 
-9. **A UI rewrite dropped two `<script>` tags.** `app.js` uses `AudioManager` and
-   `VoiceWebSocket` as globals; without `audio.js` and `websocket.js` it throws on
-   its first line, so no listener is ever attached. The page rendered *perfectly*
-   and ignored every tap. **A screenshot cannot tell the difference** — that is why
-   it survived a review. Locked by `test_page_loads_every_script_it_depends_on`,
-   and `app.js` now shows the failure on the squirrel instead of the console.
-
-10. **`<link rel="manifest">` is fetched without credentials.** TokenGate 404'd it
-    on every load, so Add to Home Screen silently fell back to guessed metadata.
-    Needs `crossorigin="use-credentials"`. Same trap for any sub-resource the
-    browser fetches on its own behalf rather than the page's.
-
-11. **Two clients at once killed the whole server.** whisper.cpp is not
-    thread-safe and `SpeechToText` is one shared instance called from executor
-    threads. A second client connecting mid-turn aborted the process outright —
-    `GGML_ASSERT(!sched->is_alloc) failed` — taking every session down, not just
-    the two that collided. On a family Mac, two clients is a phone and a laptop.
-    Both STT and TTS now hold a lock. Locked by `tests/test_concurrency.py`.
-
-12. **The mic button disabled itself on disconnect.** `micBtn.disabled = !connected`
-    meant one tap to stop — or any dropped socket — left a button that could never
-    be tapped again without a page reload. The control that *starts* a session must
-    never be gated on the session being live.
-
-The common thread: **each component was correct; the seam between components was
-not.** Hence `tools/smoke_talk.py`, which pushes real audio at the running server and
-asserts a complete, uninterrupted reply. It would have caught 1, 2 and 3. Run it
-after any pipeline change.
-
-## Operating it
-
-```sh
-./start.sh                                    # server + tunnel, verified
-curl -X POST "localhost:8080/api/reload?k=$(cat .jugnu-token)"   # after editing config.py
-.venv/bin/python tools/smoke_talk.py /tmp/q.wav                  # prove the pipeline
-.venv/bin/python -m pytest -q                                    # 48 tests
-.venv/bin/python -m server.review                                # the week, as JSON
+```
+character/system     curiosity/ask · tell        story/invent · check · reply
+communication/open   communication/follow        vision/look · react
+breaks/farewell      memory/extract              review/learning · safety
 ```
 
-The parent digest is `/parent?k=…`, same token as everything else. It is one
-`GET /api/review` (cached per day; `?refresh=true` rebuilds) plus `GET/POST
-/api/topics` for next week's pick. A cold review costs ~15s of local LLM.
+`prompts.get("curiosity/ask", question=…)` reads, caches and formats. It
+**raises** on a missing file or an unfilled placeholder — a model handed a prompt
+with `{question}` still in it does not error, it answers plausibly and wrongly.
+`POST /api/reload` drops the cache, so editing what ChuChu says needs no restart.
 
-**`ACCESS_TOKEN` must be set or the auth gate silently turns off.** `start.sh`
-handles it; a manual `python -m server.main` does not.
+A test asserts **no `.py` file still holds a prompt**. It caught two on the day it
+was written.
 
-## Resource budget
+---
 
-| | |
-|---|---|
-| Qwen3-TTS 1.7B (8-bit) | ~2 GB |
-| whisper.cpp large-v3-turbo | ~1.6 GB |
-| llama3.2:3b via Ollama | ~2 GB |
-| **Total** | **~6 GB of 32 GB** |
+## 9. Design decisions worth knowing
 
-Headroom is deliberate. The first attempt (30B-A3B at ~17 GB) died inside `mx.eval`
-with 3M pageouts.
+**Models load once and stay warm.** `/api/reload` re-reads `config.py` and
+mutates the existing `Config` *in place*, so live sessions see new values without
+a model reload.
+
+**Guards live where paths converge.** `speakable()` strips emoji, markdown and
+`<think>` in `llm.py` because every path calls the LLM. `_retime()` applies in
+both `synthesize()` and the streaming yield. `_send_audio()` is the single choke
+point for outgoing audio. `_speak()` is the single way to say anything.
+
+**Counting and judgement are separated everywhere they meet.** The digest counts
+minutes and questions in plain Python; everything else is a model reading the
+week, shown below a line that says so.
+
+**Attribution is enforced in code.** `_by_speaker()` drops any "he explained"
+quote the child did not say. Attribution across a long two-speaker transcript is
+beyond a small model however the prompt is worded, and a quote on the wrong
+speaker inverts the meaning rather than adding noise.
+
+**Shared models are lock-guarded.** whisper.cpp is not thread-safe: a second
+client connecting mid-turn aborted the whole process. STT and TTS both hold a
+lock now.
+
+**A photo never touches the disk.** `vision.py` holds the JPEG for one call; only
+the description reaches the transcript, tagged `[showed a picture: …]`. A test
+asserts the module contains no filesystem calls at all.
+
+**Assets are versioned by mtime.** `Cache-Control: no-store` was not enough —
+Chrome ran a stale `websocket.js` in a brand-new tab with the header set and the
+file changed on disk. A changed URL is the only invalidation a browser cannot
+ignore, and mtime means nothing to remember to bump.
+
+---
+
+## 10. Known, unfixed
+
+**The voice re-generates per sentence.** Qwen3-TTS VoiceDesign builds the voice
+from the text description on *every call*, and the app synthesises sentence by
+sentence so audio can start early. Two sentences in one reply are therefore two
+independent generations of the same description, and the difference is audible —
+Thrinetra's father noticed before we did. Measured: 7.0s + 6.2s as two calls
+against 14.8s as one. Fixing it means either one call per reply (first audio goes
+from 0.6s to several seconds — too slow) or **reference-audio cloning**, which
+locks the speaker and keeps streaming. Cloning is the right fix.
+
+**Memory has no provenance, confidence, decay or correction.** A misheard uncle's
+name and a photo caption fossilised into a fact are both in `memory.json` today.
+The parent can now edit and delete facts from `/parent`, which makes it
+survivable; the tagged, self-correcting version is still to build.
+
+**Invented stories are weaker than the written ones.** They pass both gates but
+the causality is thin. Invention is deliberately the backstop, not the source.
+
+---
+
+## 11. Bugs that cost real time — do not re-discover these
+
+1. **Auth middleware missed the WebSocket.** `@app.middleware("http")` only sees
+   `scope["type"] == "http"`. Every HTTP test passed while `/ws` was wide open —
+   and `/ws` is the route that writes to memory. Locked by `tests/test_auth.py`.
+2. **`add_middleware()` after `uvicorn.run()`.** It blocks forever, so the real
+   server never registered the gate. **Unit tests cannot catch this** — importing
+   the module skips `__main__`.
+3. **Barge-in cancelled every reply.** `SPEAKING` is set before the LLM runs but
+   audio leaves 2–3s later, and the client was not yet muting its mic. Armed only
+   after audio has actually been sent.
+4. **The TTS dropdown overrode the server config** from one tap away from a
+   7-year-old. He switched it to XTTS and the app went silent for an evening.
+5. **ngrok domain and authtoken on different accounts** → `ERR_NGROK_320`.
+6. **Restarting too fast 404s the tunnel** — the old agent holds the domain for a
+   few seconds. `start.sh` retries three times.
+7. **The review model quoted ChuChu as if it were the child.** Enforced away.
+8. **A prompt's own example came back as its answer.** Four times.
+9. **A UI rewrite dropped two `<script>` tags.** The page rendered perfectly and
+   ignored every tap. **A screenshot cannot tell the difference.**
+10. **`<link rel="manifest">` is fetched without credentials** — TokenGate 404'd
+    it on every load, silently degrading Add to Home Screen.
+11. **Two clients at once killed the server.** `GGML_ASSERT(!sched->is_alloc)`.
+12. **The mic button disabled itself on disconnect** and locked him out.
+13. **The opening line and picture reaction could not be interrupted** — awaited
+    inline, blocking the receive loop.
+14. **Raising the pause window broke `smoke_talk.py`**, which sent a hardcoded
+    1.28s tail. It reported "no audio", which reads exactly like broken TTS.
+
+The common thread: **each component was correct; the seam between them was not.**
+Hence `tools/smoke_talk.py`, which pushes real audio at the running server.
+
+---
+
+## 12. Operating it
+
+```sh
+./start.sh                                                        # server + tunnel
+curl -X POST "localhost:8080/api/reload?k=$(cat .jugnu-token)"    # config + prompts
+.venv/bin/python tools/smoke_talk.py /tmp/q.wav                   # prove the pipeline
+.venv/bin/python -m server.review                                 # the week, as JSON
+.venv/bin/python -m pytest -q                                     # 164 tests
+```
+
+`/parent?k=…` is the digest: the week, the topic picker, and the memory editor.
+
+**`ACCESS_TOKEN` must be set** or the auth gate silently turns off. `start.sh`
+does it; a bare `python -m server.main` does not.
+
+**Verify at the destination, not the source.** Four of the bugs above lived
+exactly in that gap. `curl` the running server; drive the real button.
