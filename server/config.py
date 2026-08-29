@@ -72,6 +72,11 @@ class Config:
     # asked again later.
     break_minutes: int = 10
 
+    # Looking at what he holds up to the camera (see server/vision.py).
+    # A second model on purpose: ChuChu stays on the fast text model and this one
+    # runs only on the rare turn where there is actually a picture.
+    vision_model: str = os.environ.get("VISION_MODEL", "qwen2.5vl:3b")
+
     # Parent-facing records (see server/memory.py, server/review.py)
     transcripts_dir: str = "transcripts"
     memory_path: str = "memory.json"

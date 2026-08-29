@@ -27,6 +27,8 @@ const stateEl = document.getElementById("state-indicator");
 const convoEl = document.getElementById("conversation");
 const levelBar = document.getElementById("audio-level-bar");
 const stageEl = document.querySelector(".stage");
+const camBtn = document.getElementById("cam-btn");
+const camInput = document.getElementById("cam-input");
 
 let isActive = false;
 let currentAssistantEl = null;
@@ -116,6 +118,44 @@ socket.onPraise = () => {
     }
 };
 
+// --- showing ChuChu something ---
+
+/** Shrink before sending. A modern iPhone photo is 12 megapixels and several
+ *  megabytes; the vision model sees 768px either way, and the big version would
+ *  block the audio socket it shares for seconds. */
+function shrink(file, maxSide = 768) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(img.src);
+            // toDataURL, not toBlob: Safari's toBlob is fine but this keeps the
+            // base64 conversion in one step and the sizes here are small.
+            resolve(canvas.toDataURL("image/jpeg", 0.72).split(",")[1]);
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+camInput.addEventListener("change", async () => {
+    const file = camInput.files && camInput.files[0];
+    camInput.value = "";              // so showing the same photo twice still fires
+    if (!file || !isActive) return;
+    camBtn.classList.add("busy");
+    try {
+        socket.sendImage(await shrink(file));
+    } catch (err) {
+        console.error("could not read the picture:", err);
+    } finally {
+        setTimeout(() => camBtn.classList.remove("busy"), 1200);
+    }
+});
+
 socket.onError = (msg) => {
     console.error("Server error:", msg);
 };
@@ -172,6 +212,7 @@ function stopSession() {
     audio.stopMic();
     socket.disconnect();
     micBtn.classList.remove("active");
+    camBtn.hidden = true;
     hintEl.textContent = "tap to talk";
     isActive = false;
     levelBar.style.width = "0%";
@@ -201,6 +242,7 @@ micBtn.addEventListener("click", async () => {
             socket.connect();
             micBtn.classList.add("active");
             isActive = true;
+            camBtn.hidden = false;     // only while he is actually talking to him
             hintEl.textContent = "listening";
         } catch (err) {
             console.error("Failed to start:", err);

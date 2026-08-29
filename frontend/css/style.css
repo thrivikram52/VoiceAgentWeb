@@ -158,6 +158,33 @@ body[data-state="speaking"]  .chu    { animation: lean 1.5s ease-in-out infinite
                                        box-shadow: 0 0 0 3px var(--mango-soft),
                                                    0 0 80px 22px rgba(242,169,59,.22); }
 
+/* ---------- show ChuChu something ---------- */
+
+/* Appears only while he is actually talking to ChuChu. Big enough for a
+   7-year-old's thumb (48px is the floor), quiet enough that it never competes
+   with the squirrel for attention. */
+.cam {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 48px;
+    padding: .55rem 1.1rem;
+    border-radius: 999px;
+    background: rgba(241, 231, 211, .07);
+    border: 1px solid rgba(242, 169, 59, .35);
+    color: var(--dim);
+    font-family: var(--display);
+    font-size: .95rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .15s ease, background .15s ease;
+}
+.cam[hidden] { display: none; }
+.cam:active { transform: scale(.95); background: rgba(242, 169, 59, .18); }
+.cam span[aria-hidden] { font-size: 1.3rem; }
+.cam.busy { opacity: .5; pointer-events: none; }
+.cam.busy .cam-label::after { content: " …"; }
+
 /* ---------- "you got that right" ---------- */
 
 /* Hearts and thumbs rising off the squirrel when he explains something well.

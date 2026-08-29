@@ -1,13 +1,17 @@
 """FastAPI server — WebSocket endpoint and static file serving."""
 
 import asyncio
+import base64
 import datetime
 import json
 import logging
+import pathlib
+import re
 import secrets
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
+                               PlainTextResponse)
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import HTTPConnection
 
@@ -261,6 +265,35 @@ async def reload_config():
 _review_cache: dict[str, dict] = {}
 
 
+_ASSET = re.compile(r'(src|href)="(/(?:js|css)/[^"?]+)"')
+
+
+@app.get("/")
+async def kid_page():
+    """index.html with a version stamped onto every script and stylesheet.
+
+    `Cache-Control: no-store` is not enough on its own. Chrome ran a stale
+    websocket.js in a brand-new tab with the header set and the file changed on
+    disk — the missing method was simply absent from the class at runtime. The
+    same thing had already cost an evening once with CSS on the phone, where
+    there is no devtools and no way to force a reload.
+
+    A changed URL is the only cache invalidation that cannot be ignored, so each
+    asset carries its own mtime. Nothing to remember to bump.
+    """
+    page = pathlib.Path("frontend/index.html").read_text()
+
+    def stamp(match: re.Match) -> str:
+        attr, path = match.groups()
+        try:
+            mtime = int(pathlib.Path("frontend" + path).stat().st_mtime)
+        except OSError:
+            return match.group(0)
+        return f'{attr}="{path}?v={mtime}"'
+
+    return HTMLResponse(_ASSET.sub(stamp, page))
+
+
 @app.get("/parent")
 async def parent_page():
     """Registered before the StaticFiles mount so this path wins over /parent.html."""
@@ -367,6 +400,17 @@ async def websocket_endpoint(ws: WebSocket):
                         logger.info(f"Client config: {data}")
                     elif data.get("type") == "interrupt":
                         await session.handle_interrupt_from_client()
+                    elif data.get("type") == "image":
+                        # Base64 in a JSON frame rather than a binary one: binary
+                        # on this socket is audio, and one shared meaning per
+                        # frame type is worth more than the 33% overhead. The
+                        # browser has already shrunk it to ~100KB.
+                        try:
+                            raw = base64.b64decode(data.get("data", ""))
+                        except Exception:
+                            logger.error("image frame was not valid base64")
+                            continue
+                        await session.handle_image(raw)
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:

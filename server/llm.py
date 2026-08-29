@@ -26,7 +26,13 @@ def speakable(text: str) -> str:
     text = strip_thinking(text)
     text = _EMOJI_RE.sub("", text)
     text = _MARKDOWN_RE.sub("", text)
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    # One-shot prompts that ask for "the two sentences and nothing else" get them
+    # back wrapped in quotes often enough to matter. Stripped here rather than at
+    # each call site, because every prompt in this codebase is that shape.
+    if len(text) > 1 and text[0] == '"' and text[-1] == '"':
+        text = text[1:-1].strip()
+    return text
 
 
 class LLMClient:

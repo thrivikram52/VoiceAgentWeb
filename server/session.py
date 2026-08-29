@@ -9,7 +9,7 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import breaks, memory, praise, story, topic
+from server import breaks, memory, praise, story, topic, vision
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -161,6 +161,55 @@ class SessionManager:
                 first = False
         except Exception as e:
             logger.error(f"opening line failed: {e}")
+        finally:
+            self._last_speak_end = time.monotonic()
+            await self._send_state(SessionState.LISTENING)
+
+    async def handle_image(self, image: bytes) -> None:
+        """He held something up to the camera.
+
+        A separate path from a spoken turn, because it is a separate model and a
+        much slower one. ChuChu says "let me look" immediately — several seconds
+        of silence after a child shows you his drawing reads as being ignored,
+        and that is the one thing this feature must never do.
+
+        The JPEG is never written to disk. Only the description reaches the
+        transcript, tagged so a parent reading it knows a picture was involved.
+        """
+        if self.state != SessionState.LISTENING:
+            return
+        self._interrupt_event.clear()
+        self._audio_sent_this_turn = False
+        await self._send_state(SessionState.SPEAKING)
+        try:
+            await self._speak("Ooh! Let me look!", is_first=True)
+
+            description = await vision.describe(
+                image, self.config.vision_model, self.config.ollama_base_url
+            )
+            if not description:
+                await self._speak("Oh no, my eyes went all blurry. Show me again?",
+                                  is_first=False)
+                return
+
+            logger.info(f"vision: {description[:90]}")
+            # Logged as HIS turn, because showing you something is his turn. The
+            # tag keeps it honest — a parent should never mistake a machine's
+            # reading of a photo for something the child actually said.
+            await self._send_transcript("user", f"[showed a picture: {description}]")
+
+            reaction = speakable(await self.llm.complete(
+                vision.reaction_prompt(description)
+            ))
+            if not reaction:
+                return
+            await self._send_transcript("assistant", reaction)
+            await self._speak(reaction, is_first=False)
+            self.llm.remember_turn(f"(showed you: {description})", reaction)
+            # Bringing something to show is an interaction, and a good one.
+            await self.ws.send_json({"type": "praise"})
+        except Exception as e:
+            logger.error(f"image turn failed: {e}")
         finally:
             self._last_speak_end = time.monotonic()
             await self._send_state(SessionState.LISTENING)

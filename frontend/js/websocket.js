@@ -85,6 +85,12 @@ class VoiceWebSocket {
         }
     }
 
+    sendImage(base64Jpeg) {
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type: "image", data: base64Jpeg }));
+        }
+    }
+
     sendInterrupt() {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({ type: "interrupt" }));

@@ -64,6 +64,7 @@ on engineering.
 | `server/breaks.py` | The play clock, and ChuChu's own goodbye after 10 minutes |
 | `server/story.py` | The story machine: written beats, the retell, the moral |
 | `server/praise.py` | Noticing a good answer so the screen can celebrate it |
+| `server/vision.py` | Looking at what he holds up to the camera |
 | `server/config.py` | **Every tunable.** Prompt, voice, model, thresholds. |
 | `frontend/` | The PWA: mic capture, playback, barge-in, manifest, icon |
 | `start.sh` | Server + tunnel, verified from outside |
@@ -82,8 +83,9 @@ Implemented twice — `frontend/js/websocket.js` and `Jugnu/Sources/VoiceClient.
 | → on open | `{"type":"config","sampleRate":16000}` |
 | → audio | binary Int16 PCM, 16 kHz mono, 512-sample frames |
 | → barge-in | `{"type":"interrupt"}` |
+| → picture | `{"type":"image","data":"<base64 jpeg>"}` — shrunk to 768px by the browser |
 | ← audio | binary Int16 PCM at `tts_config.sampleRate` (24 kHz) |
-| ← control | `state`, `transcript`, `interrupt`, `tts_config`, `error`, `timing` |
+| ← control | `state`, `transcript`, `interrupt`, `tts_config`, `error`, `timing`, `praise` |
 
 ## Design decisions worth knowing
 
@@ -114,6 +116,20 @@ minutes, sittings and questions in plain Python — exact, and a parent can trus
 it. Everything else (what he explained, whether he raised the topic himself, is
 anything worrying) is a local model reading the week, shown below a line that
 says so. The transcript is the record; the model is a hint.
+
+**Three models, chosen per job, not one compromise.** `llama3.2:3b` for
+conversation because only latency matters there; `qwen3:8b` for the weekly review
+because nobody is waiting; `qwen2.5vl:3b` for pictures because it only runs on
+the rare turn where there is one. Each is loaded on demand and the vision model
+is released after five idle minutes. Total resident when all three are warm is
+about 9GB of 32GB.
+
+**A photo never touches the disk.** `vision.py` holds the JPEG for one call and
+only its description reaches the transcript, tagged `[showed a picture: …]` so a
+parent reading it can never mistake a machine's reading of a photo for something
+the child said. A test asserts the module contains no filesystem calls at all —
+a camera in a child's app is a different privacy category from a microphone, and
+the safest version is the one with nothing to leak.
 
 **The review uses a bigger model than the conversation does.** `review_model`
 defaults to `qwen3:8b` while chat stays on `llama3.2:3b`. Latency is what forces

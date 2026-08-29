@@ -33,7 +33,8 @@ class TestServerSmoke:
         not tell the difference. Nothing else catches this."""
         page = TestClient(app).get("/").text
         for script in ("/js/audio.js", "/js/websocket.js", "/js/app.js"):
-            assert f'src="{script}"' in page, f"{script} is not loaded by index.html"
+            # Served with a ?v= stamp, so match the path rather than the tag.
+            assert f'src="{script}?v=' in page, f"{script} is not loaded by index.html"
 
     def test_manifest_is_fetched_with_credentials(self):
         """The manifest link is a no-credentials fetch by default, so TokenGate
@@ -55,3 +56,14 @@ class TestServerSmoke:
             data = ws.receive_json()
             assert data["type"] == "state"
             assert data["state"] == "LISTENING"
+
+    def test_assets_are_versioned_so_a_stale_copy_cannot_survive(self):
+        """Cache-Control: no-store was not enough. Chrome ran a stale
+        websocket.js in a brand-new tab with the header set and the file changed
+        on disk — the new method was simply absent from the class at runtime, and
+        the same thing had already cost an evening with CSS on the phone. A
+        changed URL is the only invalidation a browser cannot ignore."""
+        page = TestClient(app).get("/").text
+        for asset in ("/js/audio.js", "/js/websocket.js", "/js/app.js",
+                      "/css/style.css"):
+            assert f'{asset}?v=' in page, f"{asset} is not cache-busted"

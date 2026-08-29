@@ -35,6 +35,18 @@
                 <span class="chu-hint">tap to talk</span>
             </button>
 
+            <!-- Show ChuChu something. A plain file input with capture= opens the
+                 iPhone camera directly — no getUserMedia, no video stream, no
+                 second permission prompt, and it works inside a home-screen app.
+                 Hidden, with the label as the button, because the native input
+                 cannot be styled and a 7-year-old needs one obvious target. -->
+            <label id="cam-btn" class="cam" for="cam-input" hidden>
+                <span aria-hidden="true">📷</span>
+                <span class="cam-label">show ChuChu</span>
+            </label>
+            <input id="cam-input" type="file" accept="image/*"
+                   capture="environment" hidden>
+
             <div id="conversation" class="caption" aria-live="polite"></div>
 
             <div id="audio-level" class="level"><div id="audio-level-bar"></div></div>
