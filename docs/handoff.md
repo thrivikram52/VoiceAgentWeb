@@ -21,7 +21,7 @@ Phone: `https://overdrawn-province-emu.ngrok-free.dev/?k=<.jugnu-token>`
 | | |
 |---|---|
 | Voice | ChuChu, chosen by ear from 21 candidates, re-paced to `tts_speed 0.92` |
-| Character | "You do not know much" — guesses wrong, hands questions back, has his own life, ends the session himself |
+| Character | Clever and accurate, answers properly then asks what HE thinks. Has his own life, ends the session himself |
 | Weekly topic | `server/topic.py`. 10 topics, 7-day arc, ~⅓ of talk. Currently set to Ramayana |
 | Memory | `memory.json`, 12 facts max, filtered so ChuChu's own chatter cannot be stored as facts about the child |
 | Transcripts | `transcripts/YYYY-MM-DD.jsonl`, both sides, timestamped |

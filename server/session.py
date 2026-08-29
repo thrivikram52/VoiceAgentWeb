@@ -139,30 +139,25 @@ class SessionManager:
         "a butterfly landed on your nose and you sneezed",
     ]
 
-    #: Likewise the question. "Ask him a question" produced the same three.
-    _QUESTIONS = [
-        "ask what the best thing about his day was",
-        "ask what he ate today and whether it was any good",
-        "ask if he made or drew anything today",
-        "ask what he played today and who with",
-        "ask him to tell you something he learned today",
-        "ask what made him laugh today",
-        "ask what he can see out of the window right now",
-        "ask if anything annoying happened today",
-    ]
-
+    #: The session's objective, and it comes from the PARENT's list — the week's
+    #: topic they picked, never something the app invented. The opening question
+    #: is the objective: it is how the topic gets raised without a lesson.
+    #:
+    #: The question itself is written down in topic.py. Asked to invent one,
+    #: qwen3:8b produced a closed quiz question with a shaky fact in it, then
+    #: repeated it four sessions running. ChuChu only delivers it — and may
+    #: warm it up with something he remembers, which is what makes it his.
     _OPENER = (
-        "You are ChuChu, a cheerful 7-year-old palm squirrel. Your best friend "
+        "You are ChuChu, a clever, warm 7-year-old palm squirrel. Your best friend "
         "Thrinetra, who is 7, has just come to talk to you.\n\n"
         "Say hello in TWO short sentences.\n"
         "1. Tell him this happened to you today, and make it vivid and silly: "
         "{adventure}\n"
-        "2. Then {question}.\n\n"
-        "You are a little squirrel and you do not know things. Never state a fact "
-        "about the world, a story, or a person — ask him instead.\n\n"
-        # Without a hard number it writes four sentences about a leaf, and a
-        # child is standing there waiting for his turn to speak.
-        "Keep the whole thing under 30 words. Plain spoken English, no emoji, no "
+        "2. Then ask him this, in your own warm excited words. You may reword it "
+        "but you must NOT change what it asks, and you must not answer it "
+        "yourself:\n{question}\n\n"
+        "{knows}"
+        "Keep the whole thing under 35 words. Plain spoken English, no emoji, no "
         "asterisks. Reply with the two sentences and nothing else."
     )
 
@@ -200,10 +195,27 @@ class SessionManager:
             # one run in three. The topic reaches him through topic.prompt_block()
             # during the conversation, where the "you do not know much, guess and
             # ask him" rules apply. The opener is just hello and his own day.
-            lines = [speakable(await self.llm.complete(self._OPENER.format(
+            week = topic.current()
+            subject = week["title"] if week else "something he did today"
+            facts = memory.load_facts(self.config.memory_path)
+            # Memory is flavour, never the subject. Left level with the topic it
+            # simply won: his toys are more concrete to a language model than
+            # "Ramayana" is.
+            knows = (f"Things you know about him, which you may weave in ONLY if "
+                     f"one connects naturally: {'; '.join(facts[-4:])}.\n\n"
+                     if facts else "")
+            already = topic.covered()
+
+            question = (topic.question_for(week["key"], already) if week else
+                        "what was the best thing about your day")
+            opening = speakable(await self.llm.complete(self._OPENER.format(
                 adventure=_pick(self._ADVENTURES, "adventure"),
-                question=_pick(self._QUESTIONS, "question"),
-            )))]
+                question=question, knows=knows,
+            )))
+            lines = [opening]
+            if week:
+                topic.note_covered(question)
+                logger.info(f"objective: {subject} — {question[:60]}")
 
             # …and if he has not had a story today, offer him one rather than
             # waiting to be asked. Fixed words, because the offer has to actually

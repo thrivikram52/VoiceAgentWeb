@@ -117,8 +117,28 @@ it. Everything else (what he explained, whether he raised the topic himself, is
 anything worrying) is a local model reading the week, shown below a line that
 says so. The transcript is the record; the model is a hint.
 
-**Three models, chosen per job, not one compromise.** `llama3.2:3b` for
-conversation because only latency matters there; `qwen3:8b` for the weekly review
+**ChuChu is clever, and that is a reversal.** Until 2026-08-29 he was written to
+know LESS than Thrinetra — guess wrong, hand every question back — on the
+protégé-effect bet that a child who explains something learns it best. Half of
+that bet was right and is kept: he still asks what Thrinetra thinks, and the
+story mode is still built around the retelling. But the reason he could not be
+trusted with a fact was `llama3.2:3b`, not the design; it called Rama "the king
+of India" and hedged "my mom says" through half its answers. On `qwen3:8b` —
+same latency warm, measured 0.61s to first sentence — he can be clever and
+accurate, so the prompt now says YOU KNOW THINGS, AND YOU ARE ACCURATE, with
+"never invent, say you are not sure" as the hard rule.
+
+**The session objective is the parent's, not the app's.** Every session opens on
+a question from the topic the parent picked out of the ten. The questions are
+written down in `topic.py`, six per topic, and `covered` in `topic.json` tracks
+which have been used so a week's sessions land somewhere new each time. Asked to
+invent the question instead, qwen3:8b produced "did you know the Ramayana has a
+part where a monkey king builds a bridge with stones?" — closed, shaky, and then
+repeated four sessions running. The model delivers the question warmly; it is
+not the source of it.
+
+**Three models, chosen per job, not one compromise.** `qwen3:8b` for
+conversation because it is as fast warm and far more accurate; `qwen3:8b` for the weekly review
 because nobody is waiting; `qwen2.5vl:3b` for pictures because it only runs on
 the rare turn where there is one. Each is loaded on demand and the vision model
 is released after five idle minutes. Total resident when all three are warm is
