@@ -1,4 +1,4 @@
-# Jugnu — architecture
+# CURIO — architecture
 
 *Last updated 2026-08-28. Companion to `requirements.md`.*
 

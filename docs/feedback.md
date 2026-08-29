@@ -1,4 +1,4 @@
-# What Thrinetra said
+# CURIO — what Thrinetra said
 
 The running record of feedback from the seven-year-old this is built for, and
 what changed because of it.

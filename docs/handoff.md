@@ -1,4 +1,4 @@
-# Handoff — ChuChu
+# CURIO — handoff
 
 *Written 2026-08-28. Read `requirements.md` and `architecture.md` first; this file
 covers only where things stand and what to do next.*
