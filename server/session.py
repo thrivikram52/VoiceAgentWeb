@@ -10,7 +10,8 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import breaks, memory, praise, story, topic, vision
+from server import (breaks, curiosity, dimensions, memory, praise, story,
+                    topic, vision)
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -81,6 +82,11 @@ class SessionManager:
         self._story: story.Story | None = None
         self._story_offered = False
         self._answered_a_question = False
+        self._dimension: str | None = None
+        #: (question, true answer) he has been asked but not yet told.
+        self._wondering: tuple[str, str] | None = None
+        #: what ChuChu last asked about his day, for the follow-up.
+        self._asked_about: str | None = None
 
         # Carry what we learned about him into this session's system prompt.
         facts = memory.load_facts(config.memory_path)
@@ -187,50 +193,26 @@ class SessionManager:
         """Failures are swallowed: an opening line is a nicety, and a session
         that will not start because the greeting broke is not."""
         try:
-            # The weekly topic is deliberately NOT in this prompt. Told to open
-            # with a question about Ramayana, llama3.2:3b said "did you hear how
-            # Rama rescued his brother Lakshmana from the demon king Ravana's
-            # wife Sita" — three facts, all wrong, stated to a child as true.
-            # Softening it to "ask what HE knows" helped but still leaked a claim
-            # one run in three. The topic reaches him through topic.prompt_block()
-            # during the conversation, where the "you do not know much, guess and
-            # ask him" rules apply. The opener is just hello and his own day.
+            self._dimension = dimensions.next_one()
             week = topic.current()
-            subject = week["title"] if week else "something he did today"
             facts = memory.load_facts(self.config.memory_path)
-            # Memory is flavour, never the subject. Left level with the topic it
-            # simply won: his toys are more concrete to a language model than
-            # "Ramayana" is.
             knows = (f"Things you know about him, which you may weave in ONLY if "
                      f"one connects naturally: {'; '.join(facts[-4:])}.\n\n"
                      if facts else "")
-            already = topic.covered()
+            logger.info(f"dimension: {self._dimension}")
 
-            question = (topic.question_for(week["key"], already) if week else
-                        "what was the best thing about your day")
-            opening = speakable(await self.llm.complete(self._OPENER.format(
-                adventure=_pick(self._ADVENTURES, "adventure"),
-                question=question, knows=knows,
-            )))
-            lines = [opening]
-            if week:
-                topic.note_covered(question)
-                logger.info(f"objective: {subject} — {question[:60]}")
-
-            # …and if he has not had a story today, offer him one rather than
-            # waiting to be asked. Fixed words, because the offer has to actually
-            # be an offer — a model asked to "maybe mention a story" mentions
-            # everything except a story.
-            if not story.told_today():
-                lines.append(story.offer())
-                self._story_offered = True
+            if self._dimension == dimensions.CHARACTER:
+                lines = await self._open_with_a_story(week)
+            elif self._dimension == dimensions.CURIOSITY:
+                lines = await self._open_with_a_wonder(week)
+            else:
+                lines = await self._open_with_his_day(knows)
+            lines = [line for line in lines if line]
 
             await self._send_state(SessionState.SPEAKING)
             self._audio_sent_this_turn = False
             first = True
             for line in lines:
-                if not line:
-                    continue
                 await self._send_transcript(
                     "assistant", " ".join(lines), final=(line is lines[-1])
                 )
@@ -243,6 +225,43 @@ class SessionManager:
         finally:
             self._last_speak_end = time.monotonic()
             await self._send_state(SessionState.LISTENING)
+
+    async def _open_with_a_wonder(self, week) -> list[str]:
+        """CURIOSITY. He is asked, and deliberately NOT told — the answer waits
+        for his guess. A guess made before the answer arrives is the whole
+        difference between listening and thinking."""
+        question, answer = curiosity.pick(week["key"] if week else None)
+        curiosity.note_asked(question)
+        self._wondering = (question, answer)
+        logger.info(f"wondering: {question[:60]}")
+        return [speakable(await self.llm.complete(curiosity.ask_prompt(question)))]
+
+    async def _open_with_a_story(self, week) -> list[str]:
+        """CHARACTER. A story invented for one value, or a written one if the
+        invention did not survive its own coherence check. Beat 1 IS the opening:
+        a child who gets warmed up for a story has already been told it is a
+        lesson."""
+        value = story._pick(story.VALUES, "value")
+        data = await story.invent(self.llm, value)
+        if data:
+            logger.info(f"invented '{data['title']}' for: {value}")
+            self._story = story.Story("invented", data)
+        else:
+            key = story.pick(week["key"] if week else None)
+            logger.info(f"invention rejected, telling the written {key}")
+            self._story = story.Story(key)
+        return [self._story.step("")]
+
+    async def _open_with_his_day(self, knows: str) -> list[str]:
+        """COMMUNICATION. No teaching at all. ChuChu goes first with something of
+        his own so it is a conversation and not an interview, then asks about his
+        day and stays on whatever he answers."""
+        opener = _pick(dimensions.TALK_OPENERS, "opener")
+        self._asked_about = opener
+        return [speakable(await self.llm.complete(dimensions.OPEN.format(
+            adventure=_pick(self._ADVENTURES, "adventure"),
+            opener=opener, knows=knows,
+        )))]
 
     def handle_image(self, image: bytes) -> None:
         """He held something up to the camera. Runs in the background so he can
@@ -479,6 +498,31 @@ class SessionManager:
             self._story = None          # finished; the next ask starts a new one
         return said_back
 
+    async def _dimension_turn(self, said: str) -> list[str] | None:
+        """The second half of Curiosity and of Communication, or None.
+
+        Both are one turn deep on purpose. After this the conversation is just a
+        conversation — the dimension chose how it started, and a child who wanted
+        to talk about his dog by turn three should be talking about his dog.
+        """
+        if self._wondering:
+            question, answer = self._wondering
+            self._wondering = None          # he is owed the answer exactly once
+            reply = speakable(await self.llm.complete(
+                curiosity.tell_prompt(question, answer, said)
+            ))
+            return [reply] if reply else None
+
+        if self._asked_about:
+            asked = self._asked_about
+            self._asked_about = None
+            reply = speakable(await self.llm.complete(
+                dimensions.FOLLOW.format(asked=asked, said=said)
+            ))
+            return [reply] if reply else None
+
+        return None
+
     async def _speak(self, text: str, is_first: bool) -> None:
         """One sentence out to the client, whichever engine is loaded.
 
@@ -528,6 +572,10 @@ class SessionManager:
             # A story, if one is running, bypasses the chat model entirely for
             # the narration — see server/story.py for why it is written down.
             told = await self._story_turn(result.text)
+            # …and the other two dimensions get their second half here: the
+            # answer he is owed, or a follow-up that stays on what he just said.
+            if not told:
+                told = await self._dimension_turn(result.text)
             for line in told or []:
                 if self._interrupt_event.is_set():
                     break

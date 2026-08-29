@@ -11,3 +11,5 @@ models/
 # a clock and its diffs are pure noise.
 playtime.json
 stories.json
+dimensions.json
+curiosity.json

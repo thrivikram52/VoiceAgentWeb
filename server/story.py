@@ -36,11 +36,21 @@ import datetime
 import json
 import logging
 import pathlib
+import random
 import re
 
 logger = logging.getLogger(__name__)
 
 STATE = "stories.json"
+
+_last: dict[str, str] = {}
+
+
+def _pick(options: list[str], slot: str) -> str:
+    """A different one from last time — variety chosen by something that counts."""
+    choice = random.choice([o for o in options if o != _last.get(slot)])
+    _last[slot] = choice
+    return choice
 
 #: He asks in a dozen ways and a 7-year-old's grammar is his own.
 _ASKS = re.compile(
@@ -156,6 +166,164 @@ _YES = re.compile(r"^\s*(yes|yeah|yep|ya|yup|ok|okay|sure|please|go on|tell me|"
 def is_yes(text: str) -> bool:
     """Did he take up the offer? Only ever asked right after one was made."""
     return bool(_YES.search(text.strip()))
+
+
+#: The ten values the Character dimension is for. A story is invented to carry
+#: exactly one of them.
+VALUES = [
+    "sharing, even when it is hard",
+    "telling the truth after doing something wrong",
+    "being kind to somebody smaller",
+    "why being greedy leaves you with nothing",
+    "waiting patiently for something good",
+    "being brave when you are frightened",
+    "owning up to a mistake",
+    "not giving up when something is difficult",
+    "being fair when it costs you",
+    "keeping a promise",
+]
+
+_INVENT = """You are writing a bedtime story for a 7-year-old Indian child called \
+Thrinetra. It must teach him this WITHOUT EVER SAYING IT:
+
+{value}
+
+The two characters are a {cast}. What they both want is {want}. Use those and \
+nothing else — do not change the animals or the thing.
+
+Reply with JSON only, exactly these keys:
+
+"title": four words or fewer.
+
+"beats": EXACTLY four strings. Each is 25 to 45 words, two or three short simple \
+sentences, and each MUST end with a question to Thrinetra.
+  beat 1 — who they are and what they both want. End by asking him something about \
+himself that this reminds him of.
+  beat 2 — one of them does the WRONG thing, and it works, for now. End by asking \
+whether that was fair or what the other one is feeling.
+  beat 3 — it goes wrong for them. STOP right at the moment of the choice and ask \
+him what he would do standing there. Do NOT say what they chose — that is beat 4.
+  beat 4 — what they actually chose and what came of it. End by asking him why he \
+thinks it turned out that way.
+
+"moral": one short line naming what it teaches. For the grown-ups; never spoken.
+
+Every question must be one he can answer with an opinion or a guess about THIS \
+story. Never a general question like "what would you do if you had a choice". \
+Never the words moral, lesson, or should. Plain spoken English, no emoji, no \
+asterisks."""
+
+#: The cast is chosen HERE, not offered to the model as examples. Given "a mango,
+#: a dry patch of shade" as illustrations, it returned a story called The Mango
+#: and the Shade for six different values in a row. Fourth time an example in a
+#: prompt has come back as the answer.
+CASTS = [
+    "crow and a palm squirrel", "mongoose and a myna bird", "goat and a peacock",
+    "monkey and a gecko", "buffalo and a mouse", "parrot and a stray puppy",
+    "elephant and an ant", "street dog and a pigeon", "tortoise and a kingfisher",
+    "camel and a beetle",
+]
+WANTS = [
+    "the last ripe guava on the tree", "one warm dry spot out of the rain",
+    "a shiny bottle top they both found", "the shade under the one big leaf",
+    "the first drink from a puddle", "a soft feather for a nest",
+    "the biggest piece of a dropped roti", "the best branch to sleep on",
+    "a whole handful of spilled peanuts", "the only umbrella-sized leaf left",
+]
+
+#: A question that would fit any story at all is a question about nothing. The
+#: first invented batch was full of them.
+_LIMP = (
+    "what do you think happens next",
+    "what would you do if you had a choice",
+    "what do you think",
+    "do you think that was good",
+)
+
+
+def _usable(data: dict) -> bool:
+    """Would this story actually work if ChuChu started telling it?
+
+    Checked before a single word is spoken, because once the telling starts there
+    is no recovering — the child is waiting and the plot has to exist.
+    """
+    beats = data.get("beats")
+    if not isinstance(beats, list) or len(beats) != 4:
+        return False
+    if not all(isinstance(b, str) and b.strip().endswith("?") for b in beats):
+        return False
+    if not all(18 <= len(b.split()) <= 75 for b in beats):
+        return False
+    # A generic question is a question about nothing, and four of them in a row
+    # is a form with the story left out.
+    for beat in beats:
+        question = beat.rsplit(".", 1)[-1].strip().lower().rstrip("?")
+        if any(question.endswith(limp) for limp in _LIMP):
+            return False
+    return bool(data.get("title")) and bool(data.get("moral"))
+
+
+async def invent(llm, value: str) -> dict | None:
+    """A fresh story for this value, or None if it did not come out usable.
+
+    GENERATED ONCE, THEN FROZEN. Beats are still spoken word for word — the
+    lesson that made them verbatim stands, because the failure was never that
+    the story was written by a model, it was that it was written DURING the
+    telling. Asked for one beat at a time mid-conversation, the model gave the
+    thirsty crow a pond he could drink from. Asked for the whole story before a
+    word is spoken, it has the shape in front of it and cannot wander.
+    """
+    try:
+        raw = await llm.complete(_INVENT.format(
+            value=value, cast=_pick(CASTS, "cast"), want=_pick(WANTS, "want"),
+        ), json_mode=True)
+        data = json.loads(raw)
+    except Exception as e:
+        logger.error(f"story invention failed: {e}")
+        return None
+    if not _usable(data):
+        logger.error(f"invented story unusable: {str(data)[:120]}")
+        return None
+    if not await _coherent(llm, data, value):
+        return None
+    return {"title": data["title"], "topic": "invented",
+            "beats": [b.strip() for b in data["beats"]], "moral": data["moral"]}
+
+
+_CHECK = """Here is a four-part story written for a 7-year-old, meant to teach \
+this without saying it: {value}
+
+{beats}
+
+Answer with JSON only: {{"follows": true or false, "teaches": true or false}}
+
+"follows" is true only if part 4 is a sensible ending to parts 1 to 3 and does \
+not contradict them.
+"teaches" is true only if a child who heard this would end up believing the \
+lesson above, from what actually happens in the story.
+Be strict. Say false if you are unsure."""
+
+
+async def _coherent(llm, data: dict, value: str) -> bool:
+    """Does the ending follow, and does the story teach what it was for?
+
+    Structure can be forced by a prompt; causality cannot. Left to itself the
+    model produced a greed story whose greedy monkey ends up with the mango AND
+    the shade, and an owning-up story with no mistake in it — both perfectly
+    well-formed. This is a second pair of eyes on the only two things that
+    matter, and it fails closed: anything unclear falls back to a written story.
+    """
+    beats = "\n".join(f"{i}. {b}" for i, b in enumerate(data["beats"], 1))
+    try:
+        verdict = json.loads(await llm.complete(
+            _CHECK.format(value=value, beats=beats), json_mode=True))
+    except Exception as e:
+        logger.error(f"story check failed: {e}")
+        return False
+    if not (verdict.get("follows") and verdict.get("teaches")):
+        logger.info(f"invented story rejected: {verdict} — {data.get('title')}")
+        return False
+    return True
 
 
 def wants_story(text: str) -> bool:
@@ -292,9 +460,11 @@ class Story:
         "And then what happened? You are so good at this!",
     ]
 
-    def __init__(self, key: str):
+    def __init__(self, key: str, data: dict | None = None):
         self.key = key
-        self.data = CATALOGUE[key]
+        # An invented story is passed in; a written one is looked up. Either way
+        # the beats are fixed before the first word is spoken.
+        self.data = data if data is not None else CATALOGUE[key]
         self.beat = 0
         self.nudges = 0
         self.last_line = ""         # what he heard last, so a reply can answer it
