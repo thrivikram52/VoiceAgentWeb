@@ -5,6 +5,7 @@ import enum
 import logging
 import queue as thread_queue
 import random
+import re
 import time
 
 import numpy as np
@@ -37,6 +38,11 @@ def _pick(options: list[str], slot: str) -> str:
 
 # Silence gap appended between TTS sentences (in samples at TTS sample rate)
 _SENTENCE_GAP_MS = 250
+
+#: A reconnect this soon after his last turn is the same conversation carrying
+#: on, not a new one. Long enough to cover a dropped socket and a re-tap; short
+#: enough that coming back after tea gets a proper hello.
+_SAME_CONVERSATION_S = 120
 
 # Minimum audio duration (seconds) to process after bot was recently speaking.
 # Filters out short interrupt words ("wait", "stop") that sneak through.
@@ -84,6 +90,7 @@ class SessionManager:
         self._story: story.Story | None = None
         self._story_offered = False
         self._answered_a_question = False
+        self._digressions = 0
         self._dimension: str | None = None
         #: (question, true answer) he has been asked but not yet told.
         self._wondering: tuple[str, str] | None = None
@@ -181,6 +188,15 @@ class SessionManager:
         """Failures are swallowed: an opening line is a nicety, and a session
         that will not start because the greeting broke is not."""
         try:
+            # He was talking seconds ago — this is the same conversation with a
+            # dropped socket in the middle of it, not a new visit. Opening again
+            # here is how one afternoon collected four different openings, each
+            # starting a fresh subject over the top of what he was in the middle
+            # of asking. Say nothing and listen.
+            if breaks.since_last_turn(self.kid) < _SAME_CONVERSATION_S:
+                logger.info(f"{self.kid.slug} reconnected mid-talk — not reopening")
+                return
+
             self._dimension = dimensions.next_one(self.kid)
             week = topic.current(self.kid)
             facts = memory.load_facts(self.kid)
@@ -497,10 +513,56 @@ class SessionManager:
             if reply:
                 said_back.append(reply)
 
+        self._digressions = 0          # he is playing along again
         said_back.append(self._story.step(said))
         if not self._story.active:
             self._story = None          # finished; the next ask starts a new one
         return said_back
+
+    #: Short enough to be a reaction to what ChuChu just said ("did he?", "why?",
+    #: "then what?"). Longer than this and he has brought his own subject.
+    _REACTION_WORDS = 4
+
+    #: Steering that is not a question. He said "I'm asking about Lord Ganesha
+    #: friends. Don't talk about the story." — as plain an instruction as a
+    #: 7-year-old can give, with no question mark in it, and it was ignored
+    #: because the check only looked for questions. A child telling you to stop
+    #: is the strongest signal in the whole system.
+    _STEERING = re.compile(
+        r"\b(don'?t|do not|stop|no more|not that|i'?m asking|i am asking|"
+        r"listen|i want to know|i said|answer me|tell me about|forget the story|"
+        r"not the story|another one)\b",
+        re.I,
+    )
+
+    def _asked_something_else(self, said: str) -> bool:
+        """Has he put his own question, rather than played along?
+
+        A story beat ends with a question, so a short "did he?" is him engaging
+        and the story should carry on. "Can you tell me Lord Ganesha's friends?"
+        is not that, and it must not be answered with pebbles. Nor is "Don't talk
+        about the story" — an instruction with no question mark in it, which the
+        first version of this check sailed straight past.
+
+        Pausing rather than abandoning: one digression and the story waits. Two
+        in a row and it is let go entirely — he has moved on, and a story he has
+        to fight past is worse than no story.
+        """
+        steering = bool(self._STEERING.search(said))
+        asking = story.is_question(said) and len(said.split()) >= self._REACTION_WORDS
+        if not (steering or asking):
+            return False
+
+        self._wondering = None
+        self._asked_about = None
+        if self._story is not None:
+            self._digressions += 1
+            if self._digressions >= 2:
+                logger.info(f"{self.kid.slug} has moved on — letting the story go")
+                self._story = None
+            else:
+                logger.info(f"{self.kid.slug} asked something else — story waits")
+        return True
 
     async def _dimension_turn(self, said: str) -> list[str] | None:
         """The second half of Curiosity and of Communication, or None.
@@ -586,13 +648,29 @@ class SessionManager:
 
             is_first_sentence = True
 
-            # A story, if one is running, bypasses the chat model entirely for
-            # the narration — see server/story.py for why it is written down.
-            told = await self._story_turn(result.text)
-            # …and the other two dimensions get their second half here: the
-            # answer he is owed, or a follow-up that stays on what he just said.
-            if not told:
-                told = await self._dimension_turn(result.text)
+            # HIS QUESTION COMES FIRST. ALWAYS. Before the story, before the
+            # dimension, before anything ChuChu had planned to say.
+            #
+            # This check used to live inside _dimension_turn, which is never
+            # reached while a story is running — so a story swallowed every
+            # question put to it. Thrinetra asked six times who Lord Ganesha's
+            # friends were and was answered six times with a crow and a pot:
+            #
+            #     HIM   : Can you tell me Lord Ganesha's friends?
+            #     CHUCHU: Ooh, good guess, let us see! So he looked around, and
+            #             he saw little pebbles lying on the ground.
+            #     HIM   : I'm asking about Lord Ganesha friends.
+            #     CHUCHU: I'm asking about Lord Ganesha friends too! He dropped
+            #             them in the pot, one by one by one!
+            #
+            # A friend who does that is not listening, and a child works that out
+            # faster than we do. Nothing in this app outranks answering him.
+            if self._asked_something_else(result.text):
+                told = None
+            else:
+                told = await self._story_turn(result.text)
+                if not told:
+                    told = await self._dimension_turn(result.text)
             for line in told or []:
                 if self._interrupt_event.is_set():
                     break
