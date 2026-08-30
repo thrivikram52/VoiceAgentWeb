@@ -11,8 +11,8 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import (breaks, curiosity, dimensions, memory, praise, prompts,
-                    story, topic, vision)
+from server import (breaks, curiosity, dimensions, facts, memory, praise,
+                    prompts, story, topic, vision)
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -564,6 +564,17 @@ class SessionManager:
                 logger.info(f"{self.kid.slug} asked something else — story waits")
         return True
 
+    async def _answer_from_facts(self, said: str) -> list[str] | None:
+        """His question, answered from something checked — or None to let the
+        conversation handle it normally."""
+        fact = facts.lookup(said)
+        if not fact:
+            return None
+        reply = speakable(await self.llm.complete(prompts.get(
+            "facts/answer", said=said, fact=fact, **self.kid.vars()
+        )))
+        return [reply] if reply else None
+
     async def _dimension_turn(self, said: str) -> list[str] | None:
         """The second half of Curiosity and of Communication, or None.
 
@@ -666,7 +677,12 @@ class SessionManager:
             # A friend who does that is not listening, and a child works that out
             # faster than we do. Nothing in this app outranks answering him.
             if self._asked_something_else(result.text):
-                told = None
+                # If we have a CHECKED answer to what he asked, use it. The model
+                # is fluent about Hindu mythology and wrong about its details —
+                # asked three times who Ganesha's friends are it said Brahma and
+                # Vishnu, then "a mouse friend named Murugan", then snake, monkey
+                # and elephant. A wrong name told to a child is worse than none.
+                told = await self._answer_from_facts(result.text)
             else:
                 told = await self._story_turn(result.text)
                 if not told:

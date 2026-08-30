@@ -14,6 +14,37 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-08-30 — "who are Lord Ganesha's friends?"
+
+He asked six times, while a story was running, and got the crow and the pot every
+time. When the flow was fixed he got three different wrong answers instead:
+"Brahma and Vishnu", then "a mouse friend named Murugan" (Murugan is his
+brother), then "snake, monkey and elephant".
+
+He already knew the answer — Mushika and Nandi. He wanted to hear it back.
+
+| | |
+|---|---|
+| Flow | The "he changed the subject" check could not run during a story. Now runs first, before everything |
+| Instructions | "Don't talk about the story" has no question mark and was ignored. Steering words count now |
+| Reconnects | Four openings in three minutes. A reconnect within 2 minutes is the same conversation |
+| Order | The reply led with squirrel chatter. The answer comes first now, in the first sentence |
+| **Facts** | **`server/facts.py`** — 30 checked answers about Ganesha, the Ramayana and Krishna. ChuChu says them; he is never the source |
+| Mishearing | Whisper heard "Ganache". Known mishearings are corrected before the lookup |
+
+Verified through the real pipeline, with a story running:
+
+> **HIM:** I am asking about Lord Ganesha friends. Do not talk about the story.
+> **CHUCHU:** You got it right! Mushika is Ganesha's little mouse friend, and
+> Nandi is Shiva's bull. Kartikeya has a peacock. Can you draw Mushika carrying
+> Ganesha?
+
+**The lesson, for the sixth time:** a local 8B model is fluent about a subject and
+unreliable about its details. Anything a child might repeat at school gets
+written down and checked.
+
+---
+
 ## 2026-08-29 — voice and interruption
 
 Three things, given through his father after using the app.
