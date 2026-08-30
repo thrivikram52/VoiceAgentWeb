@@ -125,6 +125,13 @@ About 12GB resident with everything warm, of 32GB.
 `think: false` on every Ollama request — hybrid thinking costs ~20× the latency
 and leaks reasoning into speech.
 
+**Challenged and defended (2026-08-30):** `gemma4:26b-a4b-it-qat` ran the same
+battery via `tools/eval_models.py`. Better prose, but 1.0–1.2s to first sentence
+against qwen3's 0.30s, 15GB against 5.6GB, and it confidently invented a wrong
+name twice ("Hanuman's son is Angada") — the one failure this project treats as
+worst-case. qwen3:8b's own vice (echoing a prompt's example verbatim) fails
+safe and is fenced by the facts bank. Re-run the bake-off, don't re-argue it.
+
 ---
 
 ## 6. The brain
