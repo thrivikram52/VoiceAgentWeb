@@ -14,6 +14,27 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-09-06 — "not fully satisfied. Remove all the complex logic. I love the voice"
+
+The final word on simplification: *"remove the objective logic, just interact
+with Thrinetra... remove all the complex logic, keep it as simple as possible.
+I love the voice, just retain the voice related stuff."*
+
+The session is now exactly this: **a written greeting with his name, then his
+words → a checked answer if the facts bank has one, otherwise free
+conversation.** The story machinery (beats, retells, dwell, bridges,
+wants-story detection) is fully disconnected from the session — if he asks for
+a story, ChuChu tells one conversationally like any friend. The modules and
+content banks stay on disk, tested, for building back one proven piece at a
+time. Kept: the voice pipeline untouched, interrupts, memory, facts bank,
+hearts, camera, the 10-minute goodbye, transcripts.
+
+Proven live, not by status code: three simultaneous sockets → one greeting and
+two silences; a real spoken turn through `smoke_talk.py` → "I raced along the
+fence and hid in a flowerpot..." with 9.8s of ChuChu's voice back.
+
+---
+
 ## 2026-09-06 — "something is wrong. again it started with story. Keep it simple."
 
 Two findings, one embarrassing and one structural.

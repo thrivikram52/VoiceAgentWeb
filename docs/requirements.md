@@ -98,7 +98,8 @@ Then ChuChu listens, and free conversation carries it. The dimensions are
 **parked**: the rotation, the wonder openers and the dry-talk story driver are
 disconnected from the session (the content banks stay). They return one at a
 time, each proven on the phone before the next, on top of a conversation that
-provably works. Stories still exist — **when he asks** (§7).
+provably works. The story machinery (§7) is parked with them — a story he asks
+for is told conversationally by ChuChu, like any friend would.
 
 **2.4.2** **Never the same dimension twice running.** Rotation state lives on
 disk, so closing and reopening the app cannot game it.

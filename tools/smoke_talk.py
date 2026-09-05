@@ -37,6 +37,10 @@ async def main(wav_path: str) -> int:
         await ws.send(json.dumps({"type": "config", "sampleRate": 16000}))
 
         async def feed():
+            # Let ChuChu finish his written greeting first — sending straight
+            # away barges in on it, and the run reports "interrupted" for what
+            # is actually correct barge-in behaviour.
+            await asyncio.sleep(6)
             step = FRAME * 2  # int16
             for i in range(0, len(pcm), step):
                 await ws.send(pcm[i : i + step])

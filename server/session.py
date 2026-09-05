@@ -12,7 +12,7 @@ import numpy as np
 from fastapi import WebSocket
 
 from server import (breaks, dimensions, facts, memory, praise,
-                    prompts, story, topic, vision)
+                    prompts, topic, vision)
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -87,12 +87,6 @@ class SessionManager:
         self._post_interrupt_cooldown = 0.0
         self._last_speak_end = 0.0  # when bot last stopped speaking
         self._audio_sent_this_turn = False
-        self._story: story.Story | None = None
-
-        self._answered_a_question = False
-        self._digressions = 0
-        self._dwelled = False
-
 
         # Carry what we learned about him into this session's system prompt.
         facts = memory.load_facts(kid)
@@ -415,126 +409,6 @@ class SessionManager:
 
         await producer
 
-    async def _story_turn(self, said: str) -> list[str] | None:
-        """This turn's sentences if a story is running, else None.
-
-        Starting one is his call, never ours — a story he did not ask for is a
-        lesson with a squirrel on it.
-
-        Two pieces, in order: an answer to whatever he just interrupted with
-        (generated, because it has to be), then the next line of the story
-        (written down, because it must not drift). Both, every turn — that is
-        what makes a digression harmless rather than something to recover from.
-        """
-        # "Hai" is him at the door, not an answer. It gets a hello back (free
-        # chat), and everything pending stays exactly where it was: an open
-        # offer stays open, a running story holds its breath, and no beat
-        # steps forward. His hello was being consumed as beat one's answer.
-        if story.is_greeting(said):
-            return None
-
-        just_started = False
-        # A story starts when HE asks for one — never on ChuChu's initiative.
-        if self._story is None and story.wants_story(said):
-            week = topic.current(self.kid)
-            self._story = story.Story(
-                self.kid, story.pick(self.kid, week["key"] if week else None))
-            just_started = True
-            logger.info(f"story: {self._story.title}")
-
-        if self._story is None:
-            return None
-
-        # A digression paused the story last turn. HIS subject keeps the floor
-        # for this whole turn — answering him and then resuming in the same
-        # breath is what an adult with an agenda does, and he can tell. The
-        # story comes back on the turn after, with a spoken bridge, or right
-        # now if he asks for it.
-        if self._digressions:
-            if not self._dwelled and not self._WANTS_IT_BACK.search(said):
-                self._dwelled = True
-                return None            # free chat stays on whatever he raised
-            coming_back = story.bridge()
-        else:
-            coming_back = None
-
-        # Did he just answer the question the last beat asked him? Worked out
-        # before stepping, because after it last_line is the NEXT thing.
-        self._answered_a_question = praise.answered(said, self._story.last_line)
-
-        said_back = []
-        # Two turns need no separate reply: the one where he asked for a story
-        # (the story is the reply), and any turn where he is retelling (the next
-        # thing he hears must be about what he just remembered, not a reply to it).
-        if (story.deserves_reply(said)
-                and not just_started
-                and not self._story.expects_retell):
-            reply = speakable(await self.llm.complete(
-                story.answer_prompt(self.kid, said, self._story.last_line,
-                                    self._story.coming_next)
-            ))
-            if reply:
-                said_back.append(reply)
-
-        self._digressions = 0          # he is playing along again
-        self._dwelled = False
-        if coming_back:
-            said_back.append(coming_back)
-        said_back.append(self._story.step(said))
-        if not self._story.active:
-            self._story = None          # finished; the next ask starts a new one
-        return said_back
-
-    #: Short enough to be a reaction to what ChuChu just said ("did he?", "why?",
-    #: "then what?"). Longer than this and he has brought his own subject.
-    _REACTION_WORDS = 4
-
-    #: Steering that is not a question. He said "I'm asking about Lord Ganesha
-    #: friends. Don't talk about the story." — as plain an instruction as a
-    #: 7-year-old can give, with no question mark in it, and it was ignored
-    #: because the check only looked for questions. A child telling you to stop
-    #: is the strongest signal in the whole system.
-    _STEERING = re.compile(
-        r"\b(don'?t|do not|stop|no more|not that|i'?m asking|i am asking|"
-        r"listen|i want to know|i said|answer me|tell me about|forget the story|"
-        r"not the story|another one)\b",
-        re.I,
-    )
-
-    #: Him calling the paused story back himself, which skips the dwell turn.
-    _WANTS_IT_BACK = re.compile(
-        r"\b(story|then what|what happen|what next|go on|carry on|continue|"
-        r"tell me more|keep going)\b",
-        re.I,
-    )
-
-    def _asked_something_else(self, said: str) -> bool:
-        """Has he put his own question, rather than played along?
-
-        A story beat ends with a question, so a short "did he?" is him engaging
-        and the story should carry on. "Can you tell me Lord Ganesha's friends?"
-        is not that, and it must not be answered with pebbles. Nor is "Don't talk
-        about the story" — an instruction with no question mark in it, which the
-        first version of this check sailed straight past.
-
-        Pausing rather than abandoning: one digression and the story waits. Two
-        in a row and it is let go entirely — he has moved on, and a story he has
-        to fight past is worse than no story.
-        """
-        steering = bool(self._STEERING.search(said))
-        asking = story.is_question(said) and len(said.split()) >= self._REACTION_WORDS
-        if not (steering or asking):
-            return False
-
-        if self._story is not None:
-            self._digressions += 1
-            if self._digressions >= 2:
-                logger.info(f"{self.kid.slug} has moved on — letting the story go")
-                self._story = None
-            else:
-                logger.info(f"{self.kid.slug} asked something else — story waits")
-        return True
-
     async def _answer_from_facts(self, said: str) -> list[str] | None:
         """His question, answered from something checked — or None to let the
         conversation handle it normally."""
@@ -592,32 +466,13 @@ class SessionManager:
 
             is_first_sentence = True
 
-            # HIS QUESTION COMES FIRST. ALWAYS. Before the story, before the
-            # dimension, before anything ChuChu had planned to say.
-            #
-            # This check used to live inside _dimension_turn, which is never
-            # reached while a story is running — so a story swallowed every
-            # question put to it. Thrinetra asked six times who Lord Ganesha's
-            # friends were and was answered six times with a crow and a pot:
-            #
-            #     HIM   : Can you tell me Lord Ganesha's friends?
-            #     CHUCHU: Ooh, good guess, let us see! So he looked around, and
-            #             he saw little pebbles lying on the ground.
-            #     HIM   : I'm asking about Lord Ganesha friends.
-            #     CHUCHU: I'm asking about Lord Ganesha friends too! He dropped
-            #             them in the pot, one by one by one!
-            #
-            # A friend who does that is not listening, and a child works that out
-            # faster than we do. Nothing in this app outranks answering him.
-            if self._asked_something_else(result.text):
-                # If we have a CHECKED answer to what he asked, use it. The model
-                # is fluent about Hindu mythology and wrong about its details —
-                # asked three times who Ganesha's friends are it said Brahma and
-                # Vishnu, then "a mouse friend named Murugan", then snake, monkey
-                # and elephant. A wrong name told to a child is worse than none.
-                told = await self._answer_from_facts(result.text)
-            else:
-                told = await self._story_turn(result.text)
+            # HIS WORDS ARE ALL THERE IS. A checked answer when we have one
+            # (the model is fluent about Hindu mythology and wrong about its
+            # details — "a mouse friend named Murugan"), otherwise free chat.
+            # No stories, no wonders, no objectives: the parent stripped the
+            # session to a plain conversation on 2026-09-06, to build back up
+            # one proven piece at a time. The content banks are still on disk.
+            told = await self._answer_from_facts(result.text)
             for line in told or []:
                 if self._interrupt_event.is_set():
                     break
@@ -638,9 +493,6 @@ class SessionManager:
             # mid-sentence to announce a break is the thing we are replacing.
             time_to_go = breaks.tick(self.kid, self.config)["nudge"]
 
-            # Skipped during a story: ChuChu has already said his piece above, and
-            # a second free-form reply on top would talk over the story he is in
-            # the middle of telling.
             if not told:
                 async for sentence in self.llm.chat(result.text):
                     if self._interrupt_event.is_set():
@@ -675,8 +527,7 @@ class SessionManager:
                     await self._speak(goodbye, is_first_sentence)
                     is_first_sentence = False
 
-            # Save response to history. During a story the turn is already in
-            # history via remember_turn(), so saving again would duplicate it.
+            # A facts turn is already in history via remember_turn().
             if full_response and not told:
                 self.llm.save_assistant_response(" ".join(full_response))
 
@@ -687,8 +538,7 @@ class SessionManager:
                     # Sent after the reply is complete, so the hearts land while
                     # ChuChu is still saying the delighted thing rather than
                     # before he has said anything at all.
-                    if (praise.earned(result.text, reply)
-                            or self._answered_a_question):
+                    if praise.earned(result.text, reply):
                         await self.ws.send_json({"type": "praise"})
                     await self.ws.send_json({
                         "type": "timing",

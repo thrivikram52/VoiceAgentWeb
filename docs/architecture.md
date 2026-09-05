@@ -187,9 +187,9 @@ the system prompt.
 
 The three-C machinery — `dimensions.next_one()` rotation, the wonder openers,
 the dry-talk story driver — is **parked, not deleted**: the banks (100 wonders,
-18 stories) and their modules stay, disconnected from the session. A story
-still starts the moment HE asks (`story.wants_story`), with beats, dwell and
-bridges intact.
+18 stories) and their modules stay, disconnected from the session. A story he
+asks for is told conversationally by free chat — the beats/retell machinery is
+parked too, awaiting its turn to come back.
 
 The reconnect check is atomic in-process (`_opened_at`, set before any await)
 plus the on-disk clock: the PWA once opened three sockets in a second and each
