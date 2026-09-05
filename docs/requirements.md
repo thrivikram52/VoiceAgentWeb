@@ -143,7 +143,8 @@ to return.
 
 **4.1** **The week's curiosity topic**, from ten: mysteries · Ramayana ·
 Panchatantra · space · the body · dinosaurs · weather · animals of India · tiny
-worlds · the ocean. *[built]*
+worlds · the ocean. *[built; since 2026-09-06 it no longer steers conversation —
+it only colours the goodbye errand — until the dimensions return]*
 
 **4.2** **The week's value** for the Character dimension, from the list in
 2.2.2. *[not built]*

@@ -50,32 +50,6 @@ def _write(kid, state: dict) -> None:
         logger.error(f"playtime write failed: {e}")
 
 
-def since_last_turn(kid, now: float | None = None) -> float:
-    """Seconds since this child last said anything, across sessions.
-
-    Read from the same on-disk clock the break nudge uses, because the question
-    "is this the same conversation?" cannot be answered from a socket that has
-    just been opened.
-    """
-    last = _read(kid).get("last_turn")
-    if not last:
-        return float("inf")
-    return max(0.0, (now if now is not None else time.time()) - last)
-
-
-def touch(kid, now: float | None = None) -> None:
-    """ChuChu spoke first (an opening line): the conversation is now live.
-
-    Updates ONLY the same-conversation clock. Not tick(): the play arithmetic
-    and the nudge belong to the child's turns, and a tick here could cross the
-    10-minute line and silently burn the one nudge of the stretch. Without
-    this, a re-tap seconds after an opener read as a NEW conversation and he
-    collected a second opening on top of the first."""
-    state = _read(kid)
-    state["last_turn"] = now if now is not None else time.time()
-    _write(kid, state)
-
-
 def tick(kid, config, now: float | None = None) -> dict:
     """Call once per turn. Returns the current stretch and whether to nudge.
 

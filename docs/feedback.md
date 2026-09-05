@@ -14,6 +14,23 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-09-06 — "review the full code and all the prompts, it's saying something"
+
+A line-by-line review of every speaking path and every prompt. Three real
+finds, all of them ChuChu "saying something" that was not a greeting or a reply:
+
+| | |
+|---|---|
+| Topic steering | Every conversation carried a hidden block: "THIS WEEK you are quietly curious about {topic}... how to bring it up". Objective logic by the back door — removed. The topic now only colours the goodbye errand |
+| Unfilled prompt | The character sheet reached the model with `{child}`, `{age}` and the pronouns **still as braces** — unfilled since the multi-child migration. ChuChu was improvising who he was talking to. Filled per child now, locked by a test |
+| Suppressed hello | A reopen within 2 minutes was treated as "same conversation" and got **no greeting** — so he spoke into silence and ChuChu's first words were a chat reply. Now every open greets; only the socket-storm (seconds) is deduplicated |
+
+Also removed: the "END THE TALK YOURSELF" instruction (unprompted endings are
+an agenda; the 10-minute goodbye covers leaving), and the last dead content
+(the adventures list that fed a deleted opener).
+
+---
+
 ## 2026-09-06 — "not fully satisfied. Remove all the complex logic. I love the voice"
 
 The final word on simplification: *"remove the objective logic, just interact

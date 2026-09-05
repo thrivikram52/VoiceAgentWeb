@@ -65,6 +65,17 @@ class TestTheGreetingIsNotOptional:
             assert "Meera" in line and "{" not in line
 
 
+class TestTheCharacterSheetIsFilled:
+    def test_no_placeholder_reaches_the_model(self, kid):
+        """The system prompt went to the model with {child} still in it — the
+        braces survived the multi-child migration unfilled, so ChuChu was
+        improvising who he was talking to."""
+        from server import prompts
+        filled = prompts.raw("character/system").format(**kid.vars())
+        assert "{" not in filled and "}" not in filled
+        assert kid.name in filled
+
+
 class TestTheSeamsHold:
     """Source assertions, because seams have failed here while every unit test
     stayed green (architecture.md §11)."""

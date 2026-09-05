@@ -42,7 +42,7 @@ _SENTENCE_GAP_MS = 250
 #: A reconnect this soon after his last turn is the same conversation carrying
 #: on, not a new one. Long enough to cover a dropped socket and a re-tap; short
 #: enough that coming back after tea gets a proper hello.
-_SAME_CONVERSATION_S = 120
+_GREETING_COOLDOWN_S = 20
 
 # Minimum audio duration (seconds) to process after bot was recently speaking.
 # Filters out short interrupt words ("wait", "stop") that sneak through.
@@ -88,18 +88,39 @@ class SessionManager:
         self._last_speak_end = 0.0  # when bot last stopped speaking
         self._audio_sent_this_turn = False
 
+        # The character sheet is written with {child}/{age}/pronoun holes.
+        # Filled HERE, per child — it was reaching the model with the braces
+        # still in it, so ChuChu was improvising who he was talking to.
+        self.llm.system_prompt = self.llm.system_prompt.format(**kid.vars())
+
         # Carry what we learned about him into this session's system prompt.
+        # (The weekly-topic steering block is gone — it told ChuChu to "bring
+        # up" the topic unasked, which is objective logic by the back door.)
         facts = memory.load_facts(kid)
         if facts:
             self.llm.system_prompt += memory.facts_prompt(facts)
             logger.info(f"loaded {len(facts)} remembered facts")
 
-        # …and what the parent asked ChuChu to be curious about this week.
-        week = topic.current(kid)
-        if week:
-            self.llm.system_prompt += topic.prompt_block(kid)
-            topic.note_episode(kid)
-            logger.info(f"weekly topic: {week['title']} (day {week['day']})")
+    async def finish(self) -> None:
+        """Called when the connection closes: distil this session into memory.json."""
+        facts = await memory.remember(self.llm, self.kid, self.llm.history)
+        logger.info(f"session ended, {len(facts)} facts remembered")
+
+    async def _send_state(self, state: SessionState) -> None:
+        self.state = state
+        await self.ws.send_json({"type": "state", "state": state.value})
+
+    async def _send_transcript(self, role: str, text: str, final: bool = True) -> None:
+        # Every finalised line of the conversation, both sides, lands on disk here.
+        # Interim (final=False) updates are partial re-sends of the same reply.
+        if final:
+            memory.log_turn(self.kid, role, text)
+        await self.ws.send_json({
+            "type": "transcript", "role": role, "text": text, "final": final,
+        })
+
+    async def _send_interrupt(self) -> None:
+        await self.ws.send_json({"type": "interrupt"})
 
     async def finish(self) -> None:
         """Called when the connection closes: distil this session into memory.json."""
@@ -196,19 +217,15 @@ class SessionManager:
         Failures are swallowed: an opening line is a nicety, and a session
         that will not start because the greeting broke is not."""
         try:
-            # He was talking seconds ago — this is the same conversation with a
-            # dropped socket in the middle of it, not a new visit. Two clocks:
-            # the in-process one (set BEFORE any await, so simultaneous sockets
-            # cannot race it) and the disk one (survives a restart).
+            # A greeting on EVERY open — a child who reopens the app gets his
+            # hello, full stop. The only exception is the socket storm: the
+            # PWA opens several connections in the same breath, and this
+            # check-and-set runs before any await, so they cannot race it.
             now = time.time()
-            if now - self._opened_at.get(self.kid.slug, 0) < _SAME_CONVERSATION_S:
-                logger.info(f"{self.kid.slug} reconnected mid-talk — not reopening")
+            if now - self._opened_at.get(self.kid.slug, 0) < _GREETING_COOLDOWN_S:
+                logger.info(f"{self.kid.slug} reconnected within seconds — one hello is enough")
                 return
             self._opened_at[self.kid.slug] = now
-            if breaks.since_last_turn(self.kid) < _SAME_CONVERSATION_S:
-                logger.info(f"{self.kid.slug} reconnected mid-talk — not reopening")
-                return
-            breaks.touch(self.kid)
 
             hello = _pick(dimensions.GREETINGS, "greeting").format(child=self.kid.name)
             await self._send_state(SessionState.SPEAKING)
