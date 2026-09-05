@@ -579,21 +579,6 @@ def is_greeting(text: str) -> bool:
     return bool(words) and all(w in _GREETING_WORDS for w in words)
 
 
-#: How a story is offered instead of launched. Spoken mid-conversation when the
-#: talk runs dry, so no greetings — just the offer, short, actually asking. The
-#: {hook} works as a title or as "a brand-new one nobody has ever heard".
-OFFERS = (
-    "You know what, {child}? I have a story for you — {hook}! Do you want to hear it?",
-    "Ooh, I just remembered — I have been saving a story all day, {hook}. Shall I tell it?",
-    "I know a good story — {hook}. Want to hear it, {child}?",
-    "Want a story? This one is {hook}!",
-)
-
-
-def offer(kid, hook: str) -> str:
-    return random.choice(OFFERS).format(child=kid.name, hook=hook)
-
-
 #: Spoken when the story comes back after a digression got its turn. Written
 #: down, not generated: the return must be short and gentle, and a model asked
 #: for "a quick bridge back" pads it into a paragraph or skips it entirely.

@@ -169,19 +169,6 @@ class TestChuChuStartsIt:
     def test_turning_it_down(self, said):
         assert not story.is_yes(said)
 
-    def test_the_offer_is_an_actual_offer(self, kid):
-        """Fixed words on purpose: a model asked to "maybe mention a story"
-        mentions everything except a story. And it names the story on offer —
-        an offer he can picture is one he can actually want."""
-        line = story.offer(kid, "The Thirsty Crow")
-        assert line.rstrip().endswith(("?", "!"))
-        assert "The Thirsty Crow" in line
-        assert all("story" in o.lower() and "{hook}" in o for o in story.OFFERS)
-
-    def test_the_offer_varies(self, kid):
-        seen = {story.offer(kid, "The Thirsty Crow") for _ in range(40)}
-        assert len(seen) >= 2
-
     def test_no_second_story_the_same_day(self, kid):
         assert not story.told_today(kid)
         s = story.Story(kid, "thirsty_crow")

@@ -91,15 +91,14 @@ over time.
 
 ### 2.4 How a session picks its dimension
 
-**2.4.1** **The first objective is to talk to him.** Every session opens the
-same way: hello, something of ChuChu's own, a question about him. The dimension
-does not pick the opening — it picks what ChuChu **drives with if the talk runs
-dry** (no topic in his replies, nothing owed, no story running): Character and
-Communication offer a short story by name and wait for his yes; Curiosity asks
-a wonder. Driving happens at most once a session, and a session he fills
-himself never sees its dimension at all — that is a good session.
-*[reworked 2026-09-05: it opened by launching a story; he said "hai" and the
-hello was swallowed as beat one's answer]*
+**2.4.1** **Deliberately simplified (2026-09-06, parent's direction: "keep it
+simple and interactive, we can build on top of it").** A session opens with a
+written greeting carrying his name — *"Hi Thrinetra!"* — and nothing else.
+Then ChuChu listens, and free conversation carries it. The dimensions are
+**parked**: the rotation, the wonder openers and the dry-talk story driver are
+disconnected from the session (the content banks stay). They return one at a
+time, each proven on the phone before the next, on top of a conversation that
+provably works. Stories still exist — **when he asks** (§7).
 
 **2.4.2** **Never the same dimension twice running.** Rotation state lives on
 disk, so closing and reopening the app cannot game it.

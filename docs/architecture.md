@@ -178,26 +178,23 @@ value is actually taught. Both fail closed to a written story.
 
 ## 7. The three C's in code
 
-**Every session opens as a conversation** — hello, ChuChu's own news, a
-question about him (the Communication opener). The dimension no longer chooses
-the opening; `dimensions.next_one()` — never the same twice running, state on
-disk — chooses what ChuChu **drives with when the talk runs dry**: his turn has
-no topic (≤3 words or "nothing/dunno", not a question, not a greeting), nothing
-is owed, no story is running. At most once a session:
+**Deliberately simple since 2026-09-06** (parent: "keep it simple, we can
+build on top of it"). A session opens with a **written greeting carrying his
+name** — picked in code from `dimensions.GREETINGS`, never left to the model,
+which was measured skipping "say hello". Then ChuChu listens; free chat (the
+one stateful call) carries the conversation, with the memory facts riding in
+the system prompt.
 
-| Driver | Brings | Then |
-|---|---|---|
-| **Curiosity** | `curiosity.pick()` → a wonder, and he is deliberately **not told** | his guess arrives → the true answer handed over verbatim |
-| **Character** | `story.offer()` — the story **named and offered**, started only on his yes | beats with questions, the retell, he says what it means |
-| **Communication** | a story offer too — "if no topics, drive with short stories" is the parent's spec | as above |
+The three-C machinery — `dimensions.next_one()` rotation, the wonder openers,
+the dry-talk story driver — is **parked, not deleted**: the banks (100 wonders,
+18 stories) and their modules stay, disconnected from the session. A story
+still starts the moment HE asks (`story.wants_story`), with beats, dwell and
+bridges intact.
 
-One story a day (`story.told_today`); a second dry patch after a story gets a
-wonder instead. Greetings are never content: `story.is_greeting()` turns get a
-hello back and consume nothing — his "hai" was once swallowed as beat one's
-answer. If he fills the session himself, the dimension never appears, and that
-is the best outcome, not a failure.
-
----
+The reconnect check is atomic in-process (`_opened_at`, set before any await)
+plus the on-disk clock: the PWA once opened three sockets in a second and each
+got its own opening — one was a story. Proven at the destination: three
+simultaneous sockets → one greeting, two silences.
 
 ## 8. Prompts
 

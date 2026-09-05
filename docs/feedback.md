@@ -14,6 +14,36 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-09-06 — "something is wrong. again it started with story. Keep it simple."
+
+Two findings, one embarrassing and one structural.
+
+**The embarrassing one:** three successive "restarts" were silent no-ops —
+`pkill -f "python -m server.main"` matches nothing because the process binary is
+capital-P `Python`, each new server died on a busy port inside nohup, and the
+day-old process kept serving. Every fix since the 5th evening was committed,
+"verified" with a 200, and **never actually running**. The transcript at 21:49
+(three stacked openings with no user turn between — a greeting, a story beat, a
+wonder) was three simultaneous PWA sockets racing the reconnect check on that
+old code. Restarts are by PID now, and verification is a real WebSocket test
+asserting what ChuChu says, not a status code.
+
+**The structural one, on the parent's direction:** *"Remove the logic related
+to bot objective. Just start with hai Thrinetra. Keep it simple and interactive
+— we can build on top of it."* Done:
+
+| | |
+|---|---|
+| Opening | A written greeting with his name. Nothing else. Then ChuChu listens |
+| Removed | Dimension rotation at open, the dry-talk driver, story offers, wonder openers, the his-day opener |
+| Kept | Free conversation (with memory), the facts bank, stories **when he asks**, dwell + bridges, greeting guards, interrupts, the 10-minute goodbye |
+| Race | The reconnect check is now atomic in-process — three simultaneous sockets get one greeting and two silences, proven live |
+
+The banks (100 wonders, 18 stories, rotation) stay on disk, disconnected —
+they return one at a time, on top of a conversation that provably works.
+
+---
+
 ## 2026-09-05 — "it started the story; my kid said hai; it assumed something else"
 
 The session opened by launching straight into a story — no hello, no consent.

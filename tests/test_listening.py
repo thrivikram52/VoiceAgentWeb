@@ -39,15 +39,8 @@ class Listener:
     _REACTION_WORDS = SessionManager._REACTION_WORDS
     _STEERING = SessionManager._STEERING
     _WANTS_IT_BACK = SessionManager._WANTS_IT_BACK
-    _NO_TOPIC = SessionManager._NO_TOPIC
     _asked_something_else = SessionManager._asked_something_else
     _story_turn = SessionManager._story_turn
-    _story_from_offer = SessionManager._story_from_offer
-    _dimension_turn = SessionManager._dimension_turn
-    _dry = SessionManager._dry
-    _offer_a_story = SessionManager._offer_a_story
-    _open_with_his_day = SessionManager._open_with_his_day
-    _ADVENTURES = SessionManager._ADVENTURES
 
     def __init__(self, kid, telling=None):
         self.kid = kid
@@ -55,13 +48,9 @@ class Listener:
         self._story = story.Story(kid, telling) if telling else None
         if self._story:
             self._story.step("")
-        self._wondering = None
-        self._asked_about = None
         self._digressions = 0
         self._dwelled = False
         self._story_offered = False
-        self._story_on_offer = None
-        self._drive_pending = True
         self._answered_a_question = False
 
 
@@ -108,16 +97,6 @@ class TestWhatHappensToTheStory:
         listener._asked_something_else("Who are Ganesha's friends?")
         listener._asked_something_else("Can you tell me about Ganesha?")
         assert listener._story is None
-
-    def test_a_pending_wonder_is_dropped_not_queued(self, kid):
-        """He asked a wonder, got asked one back, and answered with something of
-        his own. The answer he was owed is no longer the thing he wants."""
-        listener = Listener(kid)
-        listener._wondering = ("why is the sky blue", "the air scatters blue light")
-        listener._asked_about = "what he had for lunch"
-        listener._asked_something_else("who are Ganesha's friends?")
-        assert listener._wondering is None
-        assert listener._asked_about is None
 
 
 class TestDwellingBeforeTheStoryComesBack:
@@ -177,69 +156,35 @@ class TestAHelloIsNotContent:
         assert await listener._story_turn("hai") is None
         assert listener._story.last_line == before
 
-    @pytest.mark.asyncio
-    async def test_a_hello_does_not_kill_an_open_offer(self, kid):
-        listener = Listener(kid)
-        listener._story_offered = True
-        assert await listener._story_turn("hai") is None
-        assert listener._story_offered            # still open for his yes
+class TestAStoryOnlyWhenHeAsks:
+    """Simplified on the parent's direction (2026-09-06): no objectives at the
+    opening, no offers, no driving. ChuChu greets; the conversation is his.
+    A story starts on his request and on nothing else."""
 
     @pytest.mark.asyncio
-    async def test_a_hello_is_not_a_guess_at_the_wonder(self, kid):
+    async def test_asking_for_one_starts_one(self, kid):
         listener = Listener(kid)
-        listener._wondering = ("why is the sky blue", "the air scatters blue light")
-        assert await listener._dimension_turn("hai") is None
-        assert listener._wondering is not None    # still owed the answer
-
-
-class TestTheStoryIsOfferedNeverLaunched:
-    """First objective: talk to him. The dimension drives only when the talk
-    runs dry, and even then the story waits for his yes."""
-
-    def test_an_offer_starts_no_story(self, kid):
-        listener = Listener(kid)
-        lines = listener._offer_a_story()
-        assert lines and lines[0] in [
-            o.format(child=kid.name, hook=story.CATALOGUE[listener._story_on_offer[0]]["title"])
-            for o in story.OFFERS
-        ]
-        assert listener._story is None and listener._story_offered
-
-    @pytest.mark.asyncio
-    async def test_yes_starts_the_story_that_was_offered(self, kid):
-        listener = Listener(kid)
-        listener._offer_a_story()
-        offered_key = listener._story_on_offer[0]
-        out = await listener._story_turn("yes")
+        out = await listener._story_turn("can you tell me a story")
         assert out and listener._story is not None
-        assert listener._story.key == offered_key
 
-    @pytest.mark.parametrize("said,dry", [
-        ("nothing", True), ("dunno", True), ("ok", True),
-        ("hai", False),                                   # a hello gets a hello
-        ("why do birds fly south", False),                # a question is a topic
-        ("I played cricket with Rahul today", False),     # he has plenty to say
-    ])
-    def test_dry_means_no_topic_not_no_words(self, kid, said, dry):
-        assert Listener(kid)._dry(said) is dry
+    @pytest.mark.asyncio
+    async def test_ordinary_talk_starts_nothing(self, kid):
+        listener = Listener(kid)
+        assert await listener._story_turn("I played cricket with Rahul today") is None
+        assert listener._story is None
 
 
 class TestTheGreetingIsNotOptional:
-    """He opened the app and got a nut-cracking anecdote with no "Hi Thrinetra"
-    in front of it — the prompt said "say hello" and the model skipped it. The
-    greeting is written in code now, his name in it, guaranteed first."""
+    """He opened the app and got an anecdote with no "Hi Thrinetra" in front of
+    it — the prompt said "say hello" and the model skipped it. The greeting is
+    written in code, his name in it, and it is the whole opening now."""
 
     def test_every_written_greeting_carries_his_name(self):
         from server import dimensions
         assert all("{child}" in g for g in dimensions.GREETINGS)
-
-    @pytest.mark.asyncio
-    async def test_the_first_words_of_a_session_greet_him_by_name(self, kid):
-        listener = Listener(kid)
-        lines = await listener._open_with_his_day("")
-        assert kid.name in lines[0]
-        from server import dimensions
-        assert lines[0] in [g.format(child=kid.name) for g in dimensions.GREETINGS]
+        for g in dimensions.GREETINGS:
+            line = g.format(child="Meera")
+            assert "Meera" in line and "{" not in line
 
 
 class TestTheSeamsCarryTheKid:
