@@ -14,6 +14,17 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-09-06 — "previous memory you can remove... still I can hear some stories"
+
+The "stories" had two remaining sources, neither the story engine:
+
+| | |
+|---|---|
+| Memory | 12 accumulated facts, full of junk — "has a backpack" three ways, "talks to his imaginary friend" (ChuChu himself, fossilised as a fact), "learning to count to ten". ChuChu volunteered them unprompted ("did you see that red leaf on your backpack?"). **Cleared** (git keeps the history). When memory regrows, a new rule rides with it: mention a fact only when it fits what he just said |
+| Anecdotes | The character sheet's "YOU HAVE YOUR OWN LIFE" paragraph made ChuChu narrate squirrel adventures every session. Removed — replaced with: no tales unless he asks, a reply is not a story |
+
+---
+
 ## 2026-09-06 — "review the full code and all the prompts, it's saying something"
 
 A line-by-line review of every speaking path and every prompt. Three real

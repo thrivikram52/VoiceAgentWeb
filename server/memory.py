@@ -85,7 +85,9 @@ def facts_prompt(facts: list[str]) -> str:
     """The block appended to the system prompt so ChuChu opens already knowing him."""
     if not facts:
         return ""
-    return "\n\nThings you remember about him:\n- " + "\n- ".join(facts)
+    return ("\n\nThings you remember about the child:\n- " + "\n- ".join(facts)
+            + "\nMention one ONLY when it fits what the child just said — "
+            "never bring one up out of nowhere.")
 
 
 async def remember(llm, kid, history: list[dict]) -> list[str]:
