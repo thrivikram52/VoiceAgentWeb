@@ -86,6 +86,10 @@ BANK: list[tuple[tuple[str, ...], str]] = [
      "Parvati is Ganesha's mother and Shiva's wife. She rides a lion."),
 
     # ---- Ramayana, because it is the week's topic ----
+    (("hanuman", "son"),
+     "Hanuman's son is Makardhwaja, and he was born in the strangest way — from "
+     "a single drop of Hanuman's sweat, which a big fish swallowed. When they "
+     "finally met, they had a whole adventure before they knew who each other was."),
     (("hanuman",),
      "Hanuman is a vanara — a monkey — and Rama's greatest helper. He jumped all "
      "the way across the sea to find Sita, and he is famous for being strong and "

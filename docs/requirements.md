@@ -202,8 +202,10 @@ of your own, work out why. *[built]*
 **7.3** The retell **waits** for a real answer. Two gentle nudges, then it lets
 go; a third ask is badgering. *[built]*
 
-**7.4** **A digression cannot lose the story.** Every turn answers whatever he
-said *and* advances one beat. *[built]*
+**7.4** **A digression cannot lose the story — and cannot be steamrolled by
+it.** His subject keeps the floor for a whole turn; the story returns on the
+next one, with a spoken bridge, never a jump. He can call it back sooner by
+asking. *[built — reworked 2026-09-05 on parent feedback]*
 
 **7.5** Beats are **written down and spoken verbatim**. *[built — see 11.2]*
 

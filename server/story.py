@@ -571,6 +571,21 @@ def wants_story(text: str) -> bool:
     return bool(_ASKS.search(text))
 
 
+#: Spoken when the story comes back after a digression got its turn. Written
+#: down, not generated: the return must be short and gentle, and a model asked
+#: for "a quick bridge back" pads it into a paragraph or skips it entirely.
+BRIDGES = (
+    "Ooh, I nearly forgot — our story is still waiting!",
+    "Now, where were we in our story?",
+    "Oh, our story! I have been holding my breath!",
+    "Anyway — back to our story, I cannot wait!",
+)
+
+
+def bridge() -> str:
+    return random.choice(BRIDGES)
+
+
 _QUESTION = re.compile(
     r"\?|^\s*(what|why|how|who|where|when|which|can|could|do|does|did|is|are|was|"
     r"will|would|should)\b",

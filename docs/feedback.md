@@ -14,6 +14,24 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-09-05 — "it chases its objective and misses what he's asking"
+
+From the parent, watching: *"Just like adults — after answering kid questions,
+you have to ask him and slowly talk about the new topics and your objectives."*
+The flow answered him and resumed the story **in the same breath, every turn** —
+one sentence of acknowledgment with the next beat bolted on.
+
+| | |
+|---|---|
+| Dwell | A digression now keeps the floor for a **whole turn** — free chat stays on his subject, the story waits one turn longer |
+| Bridge | The story returns with a written line (`story.BRIDGES`), never a jump. He can call it back sooner by asking |
+| Prompt | `character/system`: after answering, STAY on his subject; return to your own topic gently, never with a jump |
+| Echo | The name-guard's quoted example ("little mouse friend…") came back **verbatim** as ChuChu's reply — measured twice in the eval. Replaced with an instruction; eval went 6/8 → **8/8** |
+| Found | Two call sites lost `kid` in the multi-child migration: the 10-minute goodbye and "tell me a story" have both been **crashing silently** since. Fixed, seam-guarded by a test |
+| Bank | "Hanuman's son?" produced "Laav" (Rama's son). Added the checked answer (Makardhwaja) |
+
+---
+
 ## 2026-08-30 — "who are Lord Ganesha's friends?"
 
 He asked six times, while a story was running, and got the crow and the pot every

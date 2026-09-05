@@ -91,6 +91,7 @@ class SessionManager:
         self._story_offered = False
         self._answered_a_question = False
         self._digressions = 0
+        self._dwelled = False
         self._dimension: str | None = None
         #: (question, true answer) he has been asked but not yet told.
         self._wondering: tuple[str, str] | None = None
@@ -488,12 +489,26 @@ class SessionManager:
         if self._story is None and (story.wants_story(said)
                                     or (offered and story.is_yes(said))):
             week = topic.current(self.kid)
-            self._story = story.Story(story.pick(week["key"] if week else None))
+            self._story = story.Story(
+                self.kid, story.pick(self.kid, week["key"] if week else None))
             just_started = True
             logger.info(f"story: {self._story.title}")
 
         if self._story is None:
             return None
+
+        # A digression paused the story last turn. HIS subject keeps the floor
+        # for this whole turn — answering him and then resuming in the same
+        # breath is what an adult with an agenda does, and he can tell. The
+        # story comes back on the turn after, with a spoken bridge, or right
+        # now if he asks for it.
+        if self._digressions:
+            if not self._dwelled and not self._WANTS_IT_BACK.search(said):
+                self._dwelled = True
+                return None            # free chat stays on whatever he raised
+            coming_back = story.bridge()
+        else:
+            coming_back = None
 
         # Did he just answer the question the last beat asked him? Worked out
         # before stepping, because after it last_line is the NEXT thing.
@@ -514,6 +529,9 @@ class SessionManager:
                 said_back.append(reply)
 
         self._digressions = 0          # he is playing along again
+        self._dwelled = False
+        if coming_back:
+            said_back.append(coming_back)
         said_back.append(self._story.step(said))
         if not self._story.active:
             self._story = None          # finished; the next ask starts a new one
@@ -532,6 +550,13 @@ class SessionManager:
         r"\b(don'?t|do not|stop|no more|not that|i'?m asking|i am asking|"
         r"listen|i want to know|i said|answer me|tell me about|forget the story|"
         r"not the story|another one)\b",
+        re.I,
+    )
+
+    #: Him calling the paused story back himself, which skips the dwell turn.
+    _WANTS_IT_BACK = re.compile(
+        r"\b(story|then what|what happen|what next|go on|carry on|continue|"
+        r"tell me more|keep going)\b",
         re.I,
     )
 
@@ -733,7 +758,8 @@ class SessionManager:
             if time_to_go and not self._interrupt_event.is_set():
                 week = topic.current(self.kid)
                 goodbye = speakable(
-                    await breaks.farewell(self.llm, week["title"] if week else None)
+                    await breaks.farewell(self.llm, self.kid,
+                                          week["title"] if week else None)
                 )
                 if goodbye:
                     full_response.append(goodbye)
