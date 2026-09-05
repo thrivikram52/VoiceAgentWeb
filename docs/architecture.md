@@ -178,18 +178,24 @@ value is actually taught. Both fail closed to a written story.
 
 ## 7. The three C's in code
 
-`dimensions.next_one()` picks one per session, never the same twice running,
-state on disk — a session is one WebSocket and a 7-year-old opens forty an
-evening, so in memory the rule would mean nothing. Then `_open_talk()` branches:
+**Every session opens as a conversation** — hello, ChuChu's own news, a
+question about him (the Communication opener). The dimension no longer chooses
+the opening; `dimensions.next_one()` — never the same twice running, state on
+disk — chooses what ChuChu **drives with when the talk runs dry**: his turn has
+no topic (≤3 words or "nothing/dunno", not a question, not a greeting), nothing
+is owed, no story is running. At most once a session:
 
-| | Opens with | Second turn |
+| Driver | Brings | Then |
 |---|---|---|
-| **Curiosity** | `curiosity.pick()` → he is asked and deliberately **not told** | his guess arrives → the true answer is handed over verbatim |
-| **Character** | `story.pick_by_value()` → beat 1. Written first; invention only when a value's stories are used up | beats 2–4, the retell, then he says what it means |
-| **Communication** | one of 16 openers about his day, ChuChu's own news first | stays on what he actually said, one level deeper |
+| **Curiosity** | `curiosity.pick()` → a wonder, and he is deliberately **not told** | his guess arrives → the true answer handed over verbatim |
+| **Character** | `story.offer()` — the story **named and offered**, started only on his yes | beats with questions, the retell, he says what it means |
+| **Communication** | a story offer too — "if no topics, drive with short stories" is the parent's spec | as above |
 
-A dimension chooses the **opening**, not the rest. If he wants to talk about his
-dog by turn three, ChuChu goes with him.
+One story a day (`story.told_today`); a second dry patch after a story gets a
+wonder instead. Greetings are never content: `story.is_greeting()` turns get a
+hello back and consume nothing — his "hai" was once swallowed as beat one's
+answer. If he fills the session himself, the dimension never appears, and that
+is the best outcome, not a failure.
 
 ---
 

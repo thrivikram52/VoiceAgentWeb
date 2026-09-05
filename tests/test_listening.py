@@ -39,8 +39,13 @@ class Listener:
     _REACTION_WORDS = SessionManager._REACTION_WORDS
     _STEERING = SessionManager._STEERING
     _WANTS_IT_BACK = SessionManager._WANTS_IT_BACK
+    _NO_TOPIC = SessionManager._NO_TOPIC
     _asked_something_else = SessionManager._asked_something_else
     _story_turn = SessionManager._story_turn
+    _story_from_offer = SessionManager._story_from_offer
+    _dimension_turn = SessionManager._dimension_turn
+    _dry = SessionManager._dry
+    _offer_a_story = SessionManager._offer_a_story
 
     def __init__(self, kid, telling=None):
         self.kid = kid
@@ -53,6 +58,8 @@ class Listener:
         self._digressions = 0
         self._dwelled = False
         self._story_offered = False
+        self._story_on_offer = None
+        self._drive_pending = True
         self._answered_a_question = False
 
 
@@ -146,6 +153,73 @@ class TestDwellingBeforeTheStoryComesBack:
         listener = Listener(kid, "thirsty_crow")
         out = await listener._story_turn("I think he drops the stones in")
         assert out and not any(line in story.BRIDGES for line in out)
+
+
+class TestAHelloIsNotContent:
+    """He walked in, ChuChu launched a story, he said "hai" — and the hello was
+    swallowed as beat one's answer (parent, 2026-09-05). A greeting gets a hello
+    back; nothing pending is consumed by it and nothing steps forward."""
+
+    @pytest.mark.parametrize("said", ["hai", "Hi ChuChu!", "hello hello", "namaste", "hey there"])
+    def test_a_whole_turn_of_greeting_is_a_greeting(self, said):
+        assert story.is_greeting(said)
+
+    @pytest.mark.parametrize("said", ["hi can you tell me about Ganesha", "yes", "nothing"])
+    def test_words_with_a_greeting_shape_are_not(self, said):
+        assert not story.is_greeting(said)
+
+    @pytest.mark.asyncio
+    async def test_a_hello_does_not_step_the_story(self, kid):
+        listener = Listener(kid, "thirsty_crow")
+        before = listener._story.last_line
+        assert await listener._story_turn("hai") is None
+        assert listener._story.last_line == before
+
+    @pytest.mark.asyncio
+    async def test_a_hello_does_not_kill_an_open_offer(self, kid):
+        listener = Listener(kid)
+        listener._story_offered = True
+        assert await listener._story_turn("hai") is None
+        assert listener._story_offered            # still open for his yes
+
+    @pytest.mark.asyncio
+    async def test_a_hello_is_not_a_guess_at_the_wonder(self, kid):
+        listener = Listener(kid)
+        listener._wondering = ("why is the sky blue", "the air scatters blue light")
+        assert await listener._dimension_turn("hai") is None
+        assert listener._wondering is not None    # still owed the answer
+
+
+class TestTheStoryIsOfferedNeverLaunched:
+    """First objective: talk to him. The dimension drives only when the talk
+    runs dry, and even then the story waits for his yes."""
+
+    def test_an_offer_starts_no_story(self, kid):
+        listener = Listener(kid)
+        lines = listener._offer_a_story()
+        assert lines and lines[0] in [
+            o.format(child=kid.name, hook=story.CATALOGUE[listener._story_on_offer[0]]["title"])
+            for o in story.OFFERS
+        ]
+        assert listener._story is None and listener._story_offered
+
+    @pytest.mark.asyncio
+    async def test_yes_starts_the_story_that_was_offered(self, kid):
+        listener = Listener(kid)
+        listener._offer_a_story()
+        offered_key = listener._story_on_offer[0]
+        out = await listener._story_turn("yes")
+        assert out and listener._story is not None
+        assert listener._story.key == offered_key
+
+    @pytest.mark.parametrize("said,dry", [
+        ("nothing", True), ("dunno", True), ("ok", True),
+        ("hai", False),                                   # a hello gets a hello
+        ("why do birds fly south", False),                # a question is a topic
+        ("I played cricket with Rahul today", False),     # he has plenty to say
+    ])
+    def test_dry_means_no_topic_not_no_words(self, kid, said, dry):
+        assert Listener(kid)._dry(said) is dry
 
 
 class TestTheSeamsCarryTheKid:

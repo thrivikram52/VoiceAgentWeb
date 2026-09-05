@@ -91,8 +91,15 @@ over time.
 
 ### 2.4 How a session picks its dimension
 
-**2.4.1** Every session opens on exactly one dimension, and the opening question
-is that dimension's opening move.
+**2.4.1** **The first objective is to talk to him.** Every session opens the
+same way: hello, something of ChuChu's own, a question about him. The dimension
+does not pick the opening — it picks what ChuChu **drives with if the talk runs
+dry** (no topic in his replies, nothing owed, no story running): Character and
+Communication offer a short story by name and wait for his yes; Curiosity asks
+a wonder. Driving happens at most once a session, and a session he fills
+himself never sees its dimension at all — that is a good session.
+*[reworked 2026-09-05: it opened by launching a story; he said "hai" and the
+hello was swallowed as beat one's answer]*
 
 **2.4.2** **Never the same dimension twice running.** Rotation state lives on
 disk, so closing and reopening the app cannot game it.

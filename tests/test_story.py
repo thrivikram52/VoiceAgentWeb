@@ -171,16 +171,16 @@ class TestChuChuStartsIt:
 
     def test_the_offer_is_an_actual_offer(self, kid):
         """Fixed words on purpose: a model asked to "maybe mention a story"
-        mentions everything except a story."""
-        assert story.offer(kid).rstrip().endswith("?")
-        assert "story" in story.offer(kid).lower()
+        mentions everything except a story. And it names the story on offer —
+        an offer he can picture is one he can actually want."""
+        line = story.offer(kid, "The Thirsty Crow")
+        assert line.rstrip().endswith(("?", "!"))
+        assert "The Thirsty Crow" in line
+        assert all("story" in o.lower() and "{hook}" in o for o in story.OFFERS)
 
-    def test_the_offer_rotates(self, kid, monkeypatch):
-        seen = set()
-        for n in range(len(story.OFFERS)):
-            monkeypatch.setattr(story, "_heard", lambda _kid, n=n: ["x"] * n)
-            seen.add(story.offer(kid))
-        assert len(seen) == len(story.OFFERS)
+    def test_the_offer_varies(self, kid):
+        seen = {story.offer(kid, "The Thirsty Crow") for _ in range(40)}
+        assert len(seen) >= 2
 
     def test_no_second_story_the_same_day(self, kid):
         assert not story.told_today(kid)

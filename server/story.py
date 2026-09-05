@@ -428,19 +428,11 @@ CATALOGUE = {
 }
 
 
-#: ChuChu offering, rather than waiting to be asked. Rotated by how many he has
-#: heard so it is not the same words every time.
-OFFERS = [
-    "Ooh, I heard the BEST story today. Do you want me to tell you?",
-    "I have a story stuck in my head all day! Shall I tell you it?",
-    "Guess what, my grandpa told me a story this morning. Want to hear it?",
-]
-
 #: "i want" needs its object: "I want to talk about dinosaurs" is him saying no
 #: to the story and yes to something better, and starting a story over the top of
 #: that is the whole failure this feature is supposed to avoid.
 _YES = re.compile(r"^\s*(yes|yeah|yep|ya|yup|ok|okay|sure|please|go on|tell me|"
-                  r"alright|mm+ hm+|i want (to hear|it|one|a story))\b", re.I)
+                  r"alright|haan|mm+ hm+|i want (to hear|it|one|a story))\b", re.I)
 
 
 def is_yes(text: str) -> bool:
@@ -571,6 +563,37 @@ def wants_story(text: str) -> bool:
     return bool(_ASKS.search(text))
 
 
+#: A turn that is only a hello. "Hai" at the door was being swallowed as the
+#: answer to beat one and stepped the story forward (2026-09-05). A greeting is
+#: never content: it gets a hello back, and everything pending stays pending.
+_GREETING_WORDS = frozenset((
+    "hi", "hii", "hai", "hello", "hallo", "hey", "heya", "yo", "namaste",
+    "chuchu", "chu", "good", "morning", "evening", "afternoon", "there",
+))
+
+
+def is_greeting(text: str) -> bool:
+    """True only when the WHOLE turn is a greeting — "hi ChuChu!" yes,
+    "hi can you tell me about Ganesha" no."""
+    words = re.sub(r"[^a-z ]", " ", text.lower()).split()
+    return bool(words) and all(w in _GREETING_WORDS for w in words)
+
+
+#: How a story is offered instead of launched. Spoken mid-conversation when the
+#: talk runs dry, so no greetings — just the offer, short, actually asking. The
+#: {hook} works as a title or as "a brand-new one nobody has ever heard".
+OFFERS = (
+    "You know what, {child}? I have a story for you — {hook}! Do you want to hear it?",
+    "Ooh, I just remembered — I have been saving a story all day, {hook}. Shall I tell it?",
+    "I know a good story — {hook}. Want to hear it, {child}?",
+    "Want a story? This one is {hook}!",
+)
+
+
+def offer(kid, hook: str) -> str:
+    return random.choice(OFFERS).format(child=kid.name, hook=hook)
+
+
 #: Spoken when the story comes back after a digression got its turn. Written
 #: down, not generated: the return must be short and gentle, and a model asked
 #: for "a quick bridge back" pads it into a paragraph or skips it entirely.
@@ -642,11 +665,6 @@ def told_today(kid) -> bool:
         return False
     except Exception:
         return False
-
-
-def offer(kid) -> str:
-    """The line ChuChu opens with when a story is going spare."""
-    return OFFERS[len(_heard(kid)) % len(OFFERS)]
 
 
 def _heard(kid) -> list[str]:

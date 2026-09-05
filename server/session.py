@@ -89,6 +89,10 @@ class SessionManager:
         self._audio_sent_this_turn = False
         self._story: story.Story | None = None
         self._story_offered = False
+        #: (key, value) picked when a story was offered, waiting for his yes.
+        self._story_on_offer: tuple[str | None, str] | None = None
+        #: The dimension's content has not been brought out yet this session.
+        self._drive_pending = True
         self._answered_a_question = False
         self._digressions = 0
         self._dwelled = False
@@ -198,20 +202,22 @@ class SessionManager:
                 logger.info(f"{self.kid.slug} reconnected mid-talk — not reopening")
                 return
 
+            # FIRST OBJECTIVE: TALK TO HIM. Every session opens as a
+            # conversation — hello, something of ChuChu's own, a question about
+            # him. The dimension no longer chooses the opening; it chooses what
+            # ChuChu DRIVES with later, if the talk runs dry (parent, 2026-09-05:
+            # "first objective, talk to him; if no topics, drive with short
+            # stories"). A session where he arrives full of things to say may
+            # never see its dimension at all, and that is a good session.
             self._dimension = dimensions.next_one(self.kid)
             week = topic.current(self.kid)
             facts = memory.load_facts(self.kid)
             knows = (f"Things you know about him, which you may weave in ONLY if "
                      f"one connects naturally: {'; '.join(facts[-4:])}.\n\n"
                      if facts else "")
-            logger.info(f"dimension: {self._dimension}")
+            logger.info(f"dimension (drives when dry): {self._dimension}")
 
-            if self._dimension == dimensions.CHARACTER:
-                lines = await self._open_with_a_story(week)
-            elif self._dimension == dimensions.CURIOSITY:
-                lines = await self._open_with_a_wonder(week)
-            else:
-                lines = await self._open_with_his_day(knows)
+            lines = await self._open_with_his_day(knows)
             lines = [line for line in lines if line]
 
             await self._send_state(SessionState.SPEAKING)
@@ -242,34 +248,69 @@ class SessionManager:
         return [speakable(await self.llm.complete(
             curiosity.ask_prompt(self.kid, question)))]
 
-    async def _open_with_a_story(self, week) -> list[str]:
-        """CHARACTER. A story invented for one value, or a written one if the
-        invention did not survive its own coherence check. Beat 1 IS the opening:
-        a child who gets warmed up for a story has already been told it is a
-        lesson."""
+    #: His turn has no topic in it: a few words, or an explicit nothing. Not a
+    #: question (that is a topic) and not a greeting (that deserves a hello
+    #: back, not a story landing on it — the original complaint).
+    _NO_TOPIC = re.compile(
+        r"\b(nothing|nothing much|dunno|don'?t know|no idea|bored|boring|"
+        r"i don'?t have)\b", re.I)
+
+    def _dry(self, said: str) -> bool:
+        if story.is_question(said) or story.is_greeting(said):
+            return False
+        return len(said.split()) <= 3 or bool(self._NO_TOPIC.search(said))
+
+    async def _drive(self) -> list[str]:
+        """The talk has run dry, so ChuChu brings something — ONCE a session.
+
+        The session's dimension picks what: Character offers a story, Curiosity
+        asks a wonder, Communication (whose opener already ran) offers a story
+        too — "if no topics, drive with short stories" is the parent's spec.
+        An offer, never a launch: the story still waits for his yes."""
+        self._drive_pending = False
+        week = topic.current(self.kid)
+        # One story a day is the meal; a second is a screen. told_today() had
+        # no caller at all — the rule existed and nothing enforced it.
+        if (self._dimension == dimensions.CURIOSITY
+                or story.told_today(self.kid)):
+            return await self._open_with_a_wonder(week)
+        return self._offer_a_story()
+
+    def _offer_a_story(self) -> list[str]:
+        """The story is OFFERED, never launched.
+
+        The opener used to speak beat 1 straight off the WebSocket. He walked
+        in, said "hai", and the hello was swallowed as beat one's answer — the
+        story stepped forward and he was talked over inside two turns
+        (2026-09-05). _story_turn already says it: starting one is his call,
+        never ours. Invention waits for his yes too."""
         value = story._pick(story.VALUES, "value")
-
-        # The written classics FIRST. Eighteen stories that have been told to
-        # children for two thousand years beat anything invented this afternoon,
-        # and the measured gap was not close: the invented ones passed their
-        # checks but the causality was thin and the endings limp.
         key = story.pick_by_value(self.kid, value)
-        if key:
-            logger.info(f"telling {key} for: {value}")
-            self._story = story.Story(self.kid, key)
-            return [self._story.step("")]
+        self._story_on_offer = (key, value)
+        self._story_offered = True
+        hook = (story.CATALOGUE[key]["title"] if key
+                else "a brand-new one nobody has ever heard")
+        logger.info(f"offering {key or 'an invented story'} for: {value}")
+        return [story.offer(self.kid, hook)]
 
-        # He has heard every story for this value. Now invention earns its keep —
-        # it is what stops the library running out.
-        data = await story.invent(self.llm, self.kid, value)
-        if data:
-            logger.info(f"library exhausted for '{value}', invented '{data['title']}'")
-            self._story = story.Story(self.kid, "invented", data)
-        else:
-            fallback = story.pick(self.kid, week["key"] if week else None)
-            logger.info(f"invention rejected, retelling {fallback}")
-            self._story = story.Story(self.kid, fallback)
-        return [self._story.step("")]
+    async def _story_from_offer(self, week) -> "story.Story":
+        """The story he just said yes to — offered, invented, or freshly picked.
+
+        The written classics FIRST. Eighteen stories told to children for two
+        thousand years beat anything invented this afternoon, and the measured
+        gap was not close. Invention only when a value's stories are used up,
+        and it fails closed to a written one."""
+        key, value = self._story_on_offer or (None, None)
+        self._story_on_offer = None
+        if key:
+            return story.Story(self.kid, key)
+        if value:
+            data = await story.invent(self.llm, self.kid, value)
+            if data:
+                logger.info(f"library exhausted for '{value}', invented '{data['title']}'")
+                return story.Story(self.kid, "invented", data)
+        fallback = story.pick(self.kid, week["key"] if week else None)
+        return story.Story(self.kid, fallback)
 
     async def _open_with_his_day(self, knows: str) -> list[str]:
         """COMMUNICATION. No teaching at all. ChuChu goes first with something of
@@ -480,6 +521,13 @@ class SessionManager:
         (written down, because it must not drift). Both, every turn — that is
         what makes a digression harmless rather than something to recover from.
         """
+        # "Hai" is him at the door, not an answer. It gets a hello back (free
+        # chat), and everything pending stays exactly where it was: an open
+        # offer stays open, a running story holds its breath, and no beat
+        # steps forward. His hello was being consumed as beat one's answer.
+        if story.is_greeting(said):
+            return None
+
         just_started = False
         # He asked for one, or he said yes to the one ChuChu just offered. The
         # offer only counts for the very next thing he says: "yes" three turns
@@ -489,8 +537,7 @@ class SessionManager:
         if self._story is None and (story.wants_story(said)
                                     or (offered and story.is_yes(said))):
             week = topic.current(self.kid)
-            self._story = story.Story(
-                self.kid, story.pick(self.kid, week["key"] if week else None))
+            self._story = await self._story_from_offer(week)
             just_started = True
             logger.info(f"story: {self._story.title}")
 
@@ -613,6 +660,12 @@ class SessionManager:
         # it is not a script the child has to stay inside. If he asks something,
         # that is him steering, and the pending objective is dropped rather than
         # queued: nothing here is worth more than replying to what he just said.
+        # A hello is answered with a hello. The wonder he is owed and the
+        # question he was asked both stay pending — "hai" was about to be
+        # handed to the tell prompt as his GUESS at the wonder.
+        if story.is_greeting(said):
+            return None
+
         if story.is_question(said):
             if self._wondering or self._asked_about:
                 logger.info(f"{self.kid.slug} changed the subject — following")
@@ -712,6 +765,11 @@ class SessionManager:
                 told = await self._story_turn(result.text)
                 if not told:
                     told = await self._dimension_turn(result.text)
+                # He has nothing — no topic, no story running, nothing owed.
+                # Now, and only now, ChuChu drives with the session's dimension.
+                if (not told and self._drive_pending and self._story is None
+                        and self._dry(result.text)):
+                    told = await self._drive()
             for line in told or []:
                 if self._interrupt_event.is_set():
                     break

@@ -14,6 +14,24 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-09-05 — "it started the story; my kid said hai; it assumed something else"
+
+The session opened by launching straight into a story — no hello, no consent.
+He said "hai" and, being one word and not a question, it slipped past every
+guard and was consumed as the answer to beat one: the story stepped forward
+over his greeting. Directive: *"First objective, talk to him. If no topics, bot
+shall drive with short stories."*
+
+| | |
+|---|---|
+| Opening | Every session now opens as a conversation — hello, ChuChu's own news, a question about him. Never content |
+| Driver | The dimension deploys only when the talk runs **dry** (≤3 words or "nothing/dunno", not a question, not a greeting), once per session |
+| Offer | A story is **offered by name** ("I have a story — The Thirsty Crow! Want to hear it?") and starts only on his yes. "Haan" counts as yes now |
+| Greetings | `story.is_greeting()`: a turn that is only a hello gets a hello back — it never advances a beat, never counts as a guess at a wonder, never kills an open offer |
+| Found | `story.offer()` and `told_today()` (one story a day) both had **zero production callers** — orphaned features. The new driver uses both |
+
+---
+
 ## 2026-09-05 — "it chases its objective and misses what he's asking"
 
 From the parent, watching: *"Just like adults — after answering kid questions,
