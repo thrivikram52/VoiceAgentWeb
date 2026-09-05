@@ -79,6 +79,18 @@ def counts(kid) -> dict[str, int]:
 
 #: ChuChu goes first with something of his own, then asks. An opener that only
 #: asks is an interview, and a 7-year-old can feel the difference immediately.
+#: The first words of every session, spoken BEFORE anything the model writes.
+#: Written in code because the greeting is not optional: the prompt said "say
+#: hello" and the model skipped it — he opened the app and got a nut-cracking
+#: anecdote with no "Hi Thrinetra" in front of it (transcript, 2026-09-05).
+GREETINGS = [
+    "Hi {child}!",
+    "Hello hello {child}!",
+    "{child}! You came!",
+    "Hi {child}, I was hoping you would come!",
+    "Hello {child}! I was just thinking about you!",
+]
+
 TALK_OPENERS = [
     "what the best bit of his day was",
     "who he played with today, and what they played",

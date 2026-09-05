@@ -229,6 +229,10 @@ class SessionManager:
                 )
                 await self._speak(line, first)
                 first = False
+            # The opener makes the conversation live. Without this, a re-tap
+            # seconds later read as a NEW conversation — he collected a second
+            # opening (once, a story) on top of the first.
+            breaks.touch(self.kid)
         except asyncio.CancelledError:
             logger.info("opening line interrupted")
         except Exception as e:
@@ -313,12 +317,15 @@ class SessionManager:
         return story.Story(self.kid, fallback)
 
     async def _open_with_his_day(self, knows: str) -> list[str]:
-        """COMMUNICATION. No teaching at all. ChuChu goes first with something of
-        his own so it is a conversation and not an interview, then asks about his
-        day and stays on whatever he answers."""
+        """How every session opens. No teaching at all. A WRITTEN greeting with
+        his name first — the prompt said "say hello" and the model skipped it —
+        then ChuChu goes first with something of his own so it is a conversation
+        and not an interview, then asks about his day and stays on whatever he
+        answers."""
         opener = _pick(dimensions.TALK_OPENERS, "opener")
         self._asked_about = opener
-        return [speakable(await self.llm.complete(prompts.get(
+        hello = _pick(dimensions.GREETINGS, "greeting").format(child=self.kid.name)
+        return [hello, speakable(await self.llm.complete(prompts.get(
             "communication/open", **self.kid.vars(),
             adventure=_pick(self._ADVENTURES, "adventure"),
             opener=opener, knows=knows,

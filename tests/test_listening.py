@@ -46,6 +46,8 @@ class Listener:
     _dimension_turn = SessionManager._dimension_turn
     _dry = SessionManager._dry
     _offer_a_story = SessionManager._offer_a_story
+    _open_with_his_day = SessionManager._open_with_his_day
+    _ADVENTURES = SessionManager._ADVENTURES
 
     def __init__(self, kid, telling=None):
         self.kid = kid
@@ -220,6 +222,24 @@ class TestTheStoryIsOfferedNeverLaunched:
     ])
     def test_dry_means_no_topic_not_no_words(self, kid, said, dry):
         assert Listener(kid)._dry(said) is dry
+
+
+class TestTheGreetingIsNotOptional:
+    """He opened the app and got a nut-cracking anecdote with no "Hi Thrinetra"
+    in front of it — the prompt said "say hello" and the model skipped it. The
+    greeting is written in code now, his name in it, guaranteed first."""
+
+    def test_every_written_greeting_carries_his_name(self):
+        from server import dimensions
+        assert all("{child}" in g for g in dimensions.GREETINGS)
+
+    @pytest.mark.asyncio
+    async def test_the_first_words_of_a_session_greet_him_by_name(self, kid):
+        listener = Listener(kid)
+        lines = await listener._open_with_his_day("")
+        assert kid.name in lines[0]
+        from server import dimensions
+        assert lines[0] in [g.format(child=kid.name) for g in dimensions.GREETINGS]
 
 
 class TestTheSeamsCarryTheKid:

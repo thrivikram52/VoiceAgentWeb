@@ -30,6 +30,17 @@ shall drive with short stories."*
 | Greetings | `story.is_greeting()`: a turn that is only a hello gets a hello back — it never advances a beat, never counts as a guess at a wonder, never kills an open offer |
 | Found | `story.offer()` and `told_today()` (one story a day) both had **zero production callers** — orphaned features. The new driver uses both |
 
+**Same evening, second report:** *"First opening session, it has to greet — Hi
+Thrinetra or hello Thrinetra."* The transcript at 21:30 confirmed it: the
+opener prompt said "say hello" and the model skipped it — he got a nut-cracking
+anecdote with no greeting on the front. And a re-tap right after an opener read
+as a new conversation, stacking a second opening (once, a story) on the first.
+
+| | |
+|---|---|
+| Greeting | **Written in code** (`dimensions.GREETINGS`), his name in it, spoken as the guaranteed first sentence. The model is told it has already said hello |
+| Clock | `breaks.touch()` after the opener — ChuChu speaking makes the conversation live, so a re-tap within 2 minutes stays silent instead of reopening |
+
 ---
 
 ## 2026-09-05 — "it chases its objective and misses what he's asking"

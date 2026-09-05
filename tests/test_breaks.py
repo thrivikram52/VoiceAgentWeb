@@ -71,6 +71,23 @@ class TestNudge:
         assert after["today_s"] < 60            # an hour away is not an hour played
 
 
+class TestTouch:
+    def test_chuchus_opener_keeps_the_conversation_alive(self, kid):
+        """A re-tap seconds after an opening line must read as the SAME
+        conversation — he once collected a second opening on top of the first."""
+        breaks.touch(kid, now=1_000_000.0)
+        assert breaks.since_last_turn(kid, now=1_000_030.0) == 30
+
+    def test_touch_never_burns_the_nudge(self, kid):
+        """touch() must not run the play arithmetic: a tick at the opener could
+        cross the 10-minute line and consume the stretch's only nudge silently."""
+        for i in range(20):                                  # 9.5 min of turns
+            breaks.tick(kid, Config(), now=1_000_000.0 + i * 30)
+        breaks.touch(kid, now=1_000_000.0 + 20 * 30)         # opener at 10 min
+        after = breaks.tick(kid, Config(), now=1_000_000.0 + 20 * 30 + 30)
+        assert after["nudge"]                                # still owed to him
+
+
 class TestFarewell:
     """The goodbye is a separate one-shot completion, not an extra rule on the
     system prompt — that was tried and llama3.2:3b ignored it every time."""
