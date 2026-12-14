@@ -34,8 +34,8 @@ class Config:
     max_conversation_turns: int = 10
     # Enforced in code, not just asked for in the prompt: a model that gets
     # excited about being a squirrel writes four sentences and the child waits.
-    max_sentences: int = 2
-    max_reply_tokens: int = 90
+    max_sentences: int = 3
+    max_reply_tokens: int = 130
     # ChuChu's character brief. It lives in prompts/character/system.md with
     # every other prompt — it is the longest and most-edited text in the project,
     # and it had no business being a fourteen-line implicit concatenation inside

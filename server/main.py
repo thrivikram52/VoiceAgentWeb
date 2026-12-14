@@ -527,7 +527,6 @@ async def websocket_endpoint(ws: WebSocket):
         pass
     finally:
         logger.info("Client disconnected")
-        await session.finish()
 
 
 # Serve frontend static files (must be last — catches all remaining routes)

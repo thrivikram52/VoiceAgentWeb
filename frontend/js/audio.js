@@ -45,7 +45,7 @@ class AudioManager {
     }
 
     get isPlayingOrEchoing() {
-        return this._isPlaying || (Date.now() - this._playbackEndTime < 1500);
+        return this._isPlaying || (Date.now() - this._playbackEndTime < 400);
     }
 
     get isPlayingTTS() {

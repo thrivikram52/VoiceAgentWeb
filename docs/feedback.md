@@ -14,6 +14,27 @@ knob named is still worth writing down — finding the knob is our job.
 
 ---
 
+## 2026-11-11 — "whatever question he asks, it shall just answer and engage"
+
+The parent: *"Right now workflow is difficult and Thrinetra is not happy with
+the bot, make it simple, he loved the voice."* His 15 Sept session showed four
+things, and each mapped to a knob:
+
+| | |
+|---|---|
+| Questions handed back | Homework help got "What are you working on?" / "What problem?" / "What numbers?". The character sheet is rewritten around one rule: the real answer in the first sentence, then one open question on his subject. Cap raised from 2 sentences to 3 |
+| "Toy cars" unasked, twice | Came from remembered facts riding in every prompt. **Memory is off**: nothing is loaded into the session and nothing is extracted at the end. `memory.json` stays on disk, unused |
+| The 10-minute goodbye | **Removed.** ChuChu never ends the talk himself |
+| His first words lost | Turns arrived as "you. I am currently doing my homework". The browser muted the mic for 1.5 s after ChuChu stopped speaking. Now 400 ms. **Open:** not yet heard on his phone — if ChuChu starts answering his own echo, raise it to 700 |
+
+Kept: the voice pipeline, interrupts, the checked facts bank, hearts, camera,
+transcripts.
+
+One finding from testing: invited to add "a surprising fact", qwen3:8b said
+"elephant" has fifteen letters. The sheet now forbids volunteered facts.
+
+---
+
 ## 2026-09-06 — "previous memory you can remove... still I can hear some stories"
 
 The "stories" had two remaining sources, neither the story engine:

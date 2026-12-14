@@ -11,8 +11,7 @@ import time
 import numpy as np
 from fastapi import WebSocket
 
-from server import (breaks, dimensions, facts, memory, praise,
-                    prompts, topic, vision)
+from server import dimensions, facts, memory, praise, prompts, vision
 from server.config import Config
 from server.llm import LLMClient, speakable
 from server.stt import SpeechToText
@@ -93,19 +92,6 @@ class SessionManager:
         # still in it, so ChuChu was improvising who he was talking to.
         self.llm.system_prompt = self.llm.system_prompt.format(**kid.vars())
 
-        # Carry what we learned about him into this session's system prompt.
-        # (The weekly-topic steering block is gone — it told ChuChu to "bring
-        # up" the topic unasked, which is objective logic by the back door.)
-        facts = memory.load_facts(kid)
-        if facts:
-            self.llm.system_prompt += memory.facts_prompt(facts)
-            logger.info(f"loaded {len(facts)} remembered facts")
-
-    async def finish(self) -> None:
-        """Called when the connection closes: distil this session into memory.json."""
-        facts = await memory.remember(self.llm, self.kid, self.llm.history)
-        logger.info(f"session ended, {len(facts)} facts remembered")
-
     async def _send_state(self, state: SessionState) -> None:
         self.state = state
         await self.ws.send_json({"type": "state", "state": state.value})
@@ -121,11 +107,6 @@ class SessionManager:
 
     async def _send_interrupt(self) -> None:
         await self.ws.send_json({"type": "interrupt"})
-
-    async def finish(self) -> None:
-        """Called when the connection closes: distil this session into memory.json."""
-        facts = await memory.remember(self.llm, self.kid, self.llm.history)
-        logger.info(f"session ended, {len(facts)} facts remembered")
 
     async def _send_state(self, state: SessionState) -> None:
         self.state = state
@@ -264,8 +245,8 @@ class SessionManager:
             await self._speak("Ooh! Let me look!", is_first=True)
 
             description = await vision.describe(
-                image, self.config.vision_model, self.config.ollama_base_url,
-                age=self.kid.age,
+                image, self.config.vision_model, age=self.kid.age,
+                base_url=self.config.ollama_base_url,
             )
             if not description:
                 await self._speak("Oh no, my eyes went all blurry. Show me again?",
@@ -504,12 +485,6 @@ class SessionManager:
                 # says next, even though chat() never ran this turn.
                 self.llm.remember_turn(result.text, " ".join(told))
 
-            # Ten minutes in, ChuChu winds it up himself and sends him outside.
-            # Checked before the reply, spoken after it: answering what he just
-            # said and *then* leaving is a friend going home. Cutting him off
-            # mid-sentence to announce a break is the thing we are replacing.
-            time_to_go = breaks.tick(self.kid, self.config)["nudge"]
-
             if not told:
                 async for sentence in self.llm.chat(result.text):
                     if self._interrupt_event.is_set():
@@ -528,20 +503,6 @@ class SessionManager:
                     await self._speak(sentence, is_first_sentence)
                     if is_first_sentence:
                         tts_ms = round((time.monotonic() - t_tts) * 1000)
-                    is_first_sentence = False
-
-            if time_to_go and not self._interrupt_event.is_set():
-                week = topic.current(self.kid)
-                goodbye = speakable(
-                    await breaks.farewell(self.llm, self.kid,
-                                          week["title"] if week else None)
-                )
-                if goodbye:
-                    full_response.append(goodbye)
-                    await self._send_transcript(
-                        "assistant", " ".join(full_response), final=False
-                    )
-                    await self._speak(goodbye, is_first_sentence)
                     is_first_sentence = False
 
             # A facts turn is already in history via remember_turn().

@@ -10,7 +10,6 @@ modules (still covered by test_story.py) and the session does not call it.
 """
 
 import pathlib
-import re
 
 import pytest
 
@@ -80,11 +79,9 @@ class TestTheSeamsHold:
     """Source assertions, because seams have failed here while every unit test
     stayed green (architecture.md §11)."""
 
-    def test_farewell_receives_the_kid(self):
-        assert re.search(r"breaks\.farewell\(self\.llm,\s*self\.kid", _SESSION_SRC)
-
     def test_the_session_calls_no_objective_machinery(self):
         """The simplification holds until the parent asks for a piece back."""
         for banned in ("story.Story", "story.pick", "story.wants_story",
-                       "dimensions.next_one", "curiosity."):
+                       "dimensions.next_one", "curiosity.", "breaks.",
+                       "memory.remember", "memory.load_facts"):
             assert banned not in _SESSION_SRC, banned
